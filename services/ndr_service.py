@@ -94,21 +94,120 @@ def upsert_ndr_record(record: dict[str, Any], source: str = "dataset", commit: b
 
 
 def import_ndr_jsonl(file_path: str, source: str = "dataset") -> dict[str, int]:
-    """Repeatable, idempotent bulk import of the official 2,000-row ndr_events.jsonl."""
+    """
+    Fast, repeatable, idempotent bulk import of the official 2,000-row ndr_events.jsonl.
+    Preloads existing AWBs and NDR IDs in 2 queries so PostgreSQL imports finish in ~1-2s
+    without hitting HTTP timeouts on Render.
+    """
+    from models import TimelineEvent
+
+    existing_awbs = {r[0]: r[1] for r in Shipment.query.with_entities(Shipment.awb, Shipment.id).all()}
+    existing_ndr_ids = {r[0] for r in NDREvent.query.with_entities(NDREvent.ndr_id).all()}
+
+    records = []
+    with open(file_path, "r", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if line:
+                records.append(json.loads(line))
+
+    new_shipments = []
+    seen_new_awbs = set()
+    for rec in records:
+        awb = str(rec["awb"])
+        if awb in existing_awbs or awb in seen_new_awbs:
+            continue
+        seen_new_awbs.add(awb)
+        customer = rec.get("customer") or {}
+        address = rec.get("address") or {}
+        phone_raw = str(customer.get("phone") or "")
+        new_shipments.append(
+            Shipment(
+                awb=awb,
+                brand=rec.get("brand", "Unknown"),
+                status="ndr_open",
+                ndr_reason=rec.get("reason_code", "CUSTOMER_NOT_REACHABLE"),
+                courier_remark=rec.get("courier_remark"),
+                attempt_no=int(rec.get("attempt_no") or 1),
+                payment_mode=rec.get("payment_mode", "COD"),
+                cod_amount=int(rec.get("cod_amount") or 0),
+                customer_name=customer.get("name", "Customer"),
+                customer_phone_raw=phone_raw,
+                customer_phone_masked=mask_phone(phone_raw),
+                preferred_language=customer.get("preferred_language"),
+                address_line1=address.get("line1", "Unknown"),
+                city=address.get("city", "Unknown"),
+                pincode=str(address.get("pincode") or ""),
+                items_json=json.dumps(rec.get("items") or []),
+                source=source,
+            )
+        )
+
+    if new_shipments:
+        db.session.bulk_save_objects(new_shipments)
+        db.session.commit()
+        existing_awbs = {r[0]: r[1] for r in Shipment.query.with_entities(Shipment.awb, Shipment.id).all()}
+
+    new_events = []
+    new_timelines = []
     imported = 0
     skipped = 0
-    with open(file_path, "r", encoding="utf-8") as f:
-        for idx, line in enumerate(f, start=1):
-            line = line.strip()
-            if not line:
-                continue
-            record = json.loads(line)
-            _, _, is_new = upsert_ndr_record(record, source=source, commit=False)
-            if is_new:
-                imported += 1
-            else:
-                skipped += 1
-            if idx % 250 == 0:
-                db.session.commit()
+
+    for rec in records:
+        awb = str(rec["awb"])
+        ndr_id = str(rec.get("ndr_id") or f"NDR-{awb}")
+        if ndr_id in existing_ndr_ids:
+            skipped += 1
+            continue
+        ship_id = existing_awbs.get(awb)
+        if not ship_id:
+            skipped += 1
+            continue
+        existing_ndr_ids.add(ndr_id)
+        customer = rec.get("customer") or {}
+        address = rec.get("address") or {}
+        safe_payload = {
+            "ndr_id": ndr_id,
+            "awb": awb,
+            "reason_code": rec.get("reason_code"),
+            "courier_remark": rec.get("courier_remark"),
+            "city": address.get("city"),
+            "pincode": address.get("pincode"),
+            "phone": mask_phone(customer.get("phone")),
+        }
+        attempt_no = int(rec.get("attempt_no") or 1)
+        reason_code = rec.get("reason_code", "CUSTOMER_NOT_REACHABLE")
+        remark = rec.get("courier_remark")
+        new_events.append(
+            NDREvent(
+                ndr_id=ndr_id,
+                shipment_id=ship_id,
+                awb=awb,
+                reason_code=reason_code,
+                courier_remark=remark,
+                attempt_no=attempt_no,
+                attempted_at=_parse_iso(rec.get("attempted_at")),
+                status="open",
+                raw_payload_masked=mask_log_text(json.dumps(safe_payload)),
+                source=source,
+            )
+        )
+        new_timelines.append(
+            TimelineEvent(
+                shipment_id=ship_id,
+                awb=awb,
+                event_type="ndr_received",
+                title="NDR Event Received",
+                description=f"Attempt #{attempt_no}: {reason_code} — {remark or 'No remark'}",
+                actor="tms",
+                status="warning",
+            )
+        )
+        imported += 1
+
+    if new_events:
+        db.session.bulk_save_objects(new_events)
+    if new_timelines:
+        db.session.bulk_save_objects(new_timelines)
     db.session.commit()
     return {"imported": imported, "skipped": skipped, "total": imported + skipped}
