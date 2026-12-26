@@ -563,6 +563,37 @@ def api_admin_toggle_user(user_id: int):
     return jsonify({"user": user.to_dict()})
 
 
+@api_bp.route("/admin/import-dataset", methods=["POST"])
+@login_required
+def api_admin_import_dataset():
+    """Super Admin only: idempotently import the official 2,000 NDR events without needing Render Shell."""
+    if not current_user.has_role("admin"):
+        return jsonify({"error": "Super Admin role required"}), 403
+    import os
+    from services.ndr_service import import_ndr_jsonl
+    ndr_path = current_app.config.get("NDR_DATASET_PATH", "")
+    if not ndr_path or not os.path.exists(ndr_path):
+        return jsonify({"error": "Official dataset file not found on server"}), 404
+    stats = import_ndr_jsonl(ndr_path, source="dataset")
+    seeded = 0
+    if Conversation.query.filter_by(is_eval=False).count() == 0:
+        for s in Shipment.query.order_by(Shipment.id.asc()).limit(10).all():
+            start_conversation(s, language=s.preferred_language or "en", is_eval=False)
+            seeded += 1
+    db.session.add(
+        AuditLog(
+            user_id=current_user.id,
+            action="admin_import_dataset",
+            entity_type="dataset",
+            entity_id="ndr_events.jsonl",
+            details_masked=f"imported={stats['imported']} skipped={stats['skipped']} seeded_chats={seeded}",
+            ip_address=request.remote_addr,
+        )
+    )
+    db.session.commit()
+    return jsonify({"ok": True, **stats, "seeded_conversations": seeded})
+
+
 # =========================================================================
 # DELIVERY AGENT ASSIGNMENT, FIELD ATTEMPTS & CSV EXPORTS
 # =========================================================================
