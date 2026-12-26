@@ -188,6 +188,8 @@ def api_transition_shipment(awb: str):
 @api_bp.route("/shipments/<awb>/start-chat", methods=["POST"])
 @login_required
 def api_start_chat(awb: str):
+    if current_user.role in ("evaluator", "viewer"):
+        return jsonify({"error": "Demo/Viewer accounts cannot initiate live outreach"}), 403
     shipment = Shipment.query.filter_by(awb=awb).first_or_404()
     conv, msg = start_conversation(shipment, language=shipment.preferred_language or "en", is_eval=False)
     db.session.add(AuditLog(user_id=current_user.id, action="start_conversation", entity_type="conversation", entity_id=conv.id, details_masked=awb))
@@ -208,7 +210,11 @@ def api_get_conversation(conversation_id: str):
 @api_bp.route("/conversations/<conversation_id>/customer-reply", methods=["POST"])
 @login_required
 def api_customer_reply(conversation_id: str):
-    conv = Conversation.query.get_or_404(conversation_id)
+    if current_user.role in ("evaluator", "viewer"):
+        return jsonify({"error": "Demo/Viewer accounts cannot modify live conversations"}), 403
+    conv = db.session.get(Conversation, conversation_id)
+    if not conv:
+        return jsonify({"error": "Conversation not found"}), 404
     data = request.get_json(silent=True) or {}
     text = (data.get("text") or "").strip()
     if not text:
@@ -224,6 +230,8 @@ def api_customer_reply(conversation_id: str):
 @api_bp.route("/conversations/<conversation_id>/takeover", methods=["POST"])
 @login_required
 def api_takeover(conversation_id: str):
+    if current_user.role in ("evaluator", "viewer"):
+        return jsonify({"error": "Demo/Viewer accounts cannot take over live conversations"}), 403
     conv = Conversation.query.get_or_404(conversation_id)
     data = request.get_json(silent=True) or {}
     reason = (data.get("reason") or "Manual ops intervention").strip()[:250]
@@ -239,6 +247,8 @@ def api_takeover(conversation_id: str):
 @api_bp.route("/conversations/<conversation_id>/resume-ai", methods=["POST"])
 @login_required
 def api_resume_ai(conversation_id: str):
+    if current_user.role in ("evaluator", "viewer"):
+        return jsonify({"error": "Demo/Viewer accounts cannot modify conversation automation"}), 403
     conv = Conversation.query.get_or_404(conversation_id)
     if conv.is_opted_out or conv.shipment.is_opted_out:
         return jsonify({"error": "Cannot resume automation for an opted-out customer."}), 409
@@ -252,6 +262,8 @@ def api_resume_ai(conversation_id: str):
 @api_bp.route("/conversations/<conversation_id>/human-message", methods=["POST"])
 @login_required
 def api_human_message(conversation_id: str):
+    if current_user.role in ("evaluator", "viewer"):
+        return jsonify({"error": "Demo/Viewer accounts cannot send live customer messages"}), 403
     conv = Conversation.query.get_or_404(conversation_id)
     if conv.is_opted_out or conv.shipment.is_opted_out:
         return jsonify({"error": "Customer opted out (STOP). Messaging blocked."}), 403
@@ -271,6 +283,8 @@ def api_human_message(conversation_id: str):
 @api_bp.route("/conversations/<conversation_id>/remind", methods=["POST"])
 @login_required
 def api_remind(conversation_id: str):
+    if current_user.role in ("evaluator", "viewer"):
+        return jsonify({"error": "Demo/Viewer accounts cannot trigger reminders"}), 403
     conv = Conversation.query.get_or_404(conversation_id)
     result = send_single_reminder(conv)
     return jsonify(result)
@@ -279,6 +293,8 @@ def api_remind(conversation_id: str):
 @api_bp.route("/resolutions/<int:resolution_id>/retry", methods=["POST"])
 @login_required
 def api_retry_resolution(resolution_id: int):
+    if not current_user.has_role("admin", "ops_lead"):
+        return jsonify({"error": "Admin or Operations Manager role required"}), 403
     res = Resolution.query.get_or_404(resolution_id)
     updated = execute_writeback(
         res.shipment, res.conversation_id, res.resolution_type, res.payload,
@@ -648,6 +664,8 @@ def api_assign_shipment(awb: str):
 @api_bp.route("/shipments/<awb>/delivery-attempt", methods=["POST"])
 @login_required
 def api_delivery_attempt(awb: str):
+    if current_user.role in ("evaluator", "viewer"):
+        return jsonify({"error": "Demo/Viewer accounts cannot submit delivery attempts"}), 403
     from models import ShipmentAssignment
     shipment = Shipment.query.filter_by(awb=awb).first_or_404()
     # Delivery agents can only update shipments actively assigned to them

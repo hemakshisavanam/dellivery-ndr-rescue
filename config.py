@@ -63,6 +63,10 @@ class Config:
     DEFAULT_ADMIN_EMAIL = os.environ.get("DEFAULT_ADMIN_EMAIL", "ops@dellivery.local")
     DEFAULT_ADMIN_PASSWORD = os.environ.get("DEFAULT_ADMIN_PASSWORD", "ChangeMe123!")
 
+    # Optional Live Demo / Evaluator account (never hardcoded; enabled only when both env vars are set)
+    DEMO_EVALUATOR_EMAIL = os.environ.get("DEMO_EVALUATOR_EMAIL", "").strip().lower()
+    DEMO_EVALUATOR_PASSWORD = os.environ.get("DEMO_EVALUATOR_PASSWORD", "")
+
     # Operational policies (from client_brief.md & kickoff_transcript.md)
     ALLOWED_SLOTS = ("morning", "afternoon", "evening")
     MAX_RESCHEDULE_DAYS_AHEAD = 3

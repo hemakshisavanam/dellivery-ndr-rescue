@@ -31,14 +31,45 @@ def login():
                 return redirect(url_for("main.admin_control"))
             if user.has_role("ops_lead"):
                 return redirect(url_for("main.assignments_page"))
-            if user.role == "viewer":
-                return redirect(url_for("main.analytics"))
+            if user.role in ("viewer", "evaluator"):
+                return redirect(url_for("main.dashboard"))
             return redirect(url_for("main.my_deliveries"))
         db.session.add(AuditLog(action="login_failed", entity_type="user", entity_id=email[:64], ip_address=request.remote_addr))
         db.session.commit()
         flash("Invalid email or password.", "danger")
 
     return render_template("login.html")
+
+
+@auth_bp.route("/demo-login", methods=["POST"])
+def evaluator_demo_login():
+    """Controlled one-click Evaluator Demo Login (active only when DEMO_EVALUATOR_* env vars are configured)."""
+    from flask import current_app
+    eval_email = (current_app.config.get("DEMO_EVALUATOR_EMAIL") or "").strip().lower()
+    eval_pw = current_app.config.get("DEMO_EVALUATOR_PASSWORD") or ""
+    if not eval_email or not eval_pw:
+        flash("Evaluator demo access is not configured on this server.", "warning")
+        return redirect(url_for("auth.login"))
+
+    user = User.query.filter_by(email=eval_email, role="evaluator").first()
+    if not user or not user.is_active:
+        flash("Evaluator demo account is unavailable or deactivated.", "danger")
+        return redirect(url_for("auth.login"))
+
+    login_user(user, remember=False)
+    db.session.add(
+        AuditLog(
+            user_id=user.id,
+            action="evaluator_demo_login",
+            entity_type="user",
+            entity_id=str(user.id),
+            details_masked="role=evaluator",
+            ip_address=request.remote_addr,
+        )
+    )
+    db.session.commit()
+    flash("Signed in to Read-Only Evaluator Demo mode. Destructive and external TMS actions are disabled.", "info")
+    return redirect(url_for("main.dashboard"))
 
 
 @auth_bp.route("/register", methods=["GET", "POST"])

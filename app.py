@@ -60,6 +60,14 @@ def _ensure_default_accounts(app: Flask) -> None:
         agent.set_password(os.environ.get("DEFAULT_AGENT_PASSWORD", "Agent123!"))
         db.session.add(agent)
 
+    # Idempotent Evaluator / Demo account provisioning (ONLY when both env vars are set; never overwrites existing password)
+    eval_email = (app.config.get("DEMO_EVALUATOR_EMAIL") or "").strip().lower()
+    eval_pw = app.config.get("DEMO_EVALUATOR_PASSWORD") or ""
+    if eval_email and eval_pw and not User.query.filter_by(email=eval_email).first():
+        evaluator = User(name="Project Evaluator (Demo)", email=eval_email, role="evaluator", is_active_user=True)
+        evaluator.set_password(eval_pw)
+        db.session.add(evaluator)
+
     # Seed persistent AgentRegistry catalog idempotently
     from models import AgentRegistry
     from services.agents.registry import AGENT_CATALOG
