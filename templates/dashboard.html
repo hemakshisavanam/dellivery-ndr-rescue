@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Dellivery NDR Rescue{% endblock %}
+{% block content %}
+<div class="container-fluid px-lg-4 py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+      <h2 class="fw-bold mb-0">Operations Dashboard</h2>
+      <p class="text-muted small mb-0">Live metrics from imported NDR events, conversations, and TMS write-backs.</p>
+    </div>
+    <div class="d-flex gap-2">
+      <button id="pollTmsBtn" class="btn btn-outline-primary btn-sm"><i class="bi bi-cloud-download me-1"></i>Poll TMS Feed</button>
+      <a href="{{ url_for('main.conversations') }}" class="btn btn-primary btn-sm"><i class="bi bi-chat-dots me-1"></i>Open Chat Console</a>
+    </div>
+  </div>
+
+  <!-- Measured KPIs -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-4 col-xl-2"><div class="stat-card"><div class="stat-label">Total Shipments</div><div class="stat-value">{{ metrics.kpis.total_shipments }}</div></div></div>
+    <div class="col-6 col-md-4 col-xl-2"><div class="stat-card"><div class="stat-label">Open NDRs</div><div class="stat-value text-warning">{{ metrics.kpis.open_ndrs }}</div></div></div>
+    <div class="col-6 col-md-4 col-xl-2"><div class="stat-card"><div class="stat-label">Contacted</div><div class="stat-value text-primary">{{ metrics.kpis.customers_contacted }}</div></div></div>
+    <div class="col-6 col-md-4 col-xl-2"><div class="stat-card"><div class="stat-label">Rescued</div><div class="stat-value text-success">{{ metrics.kpis.rescued_shipments }}</div></div></div>
+    <div class="col-6 col-md-4 col-xl-2"><div class="stat-card"><div class="stat-label">Escalations</div><div class="stat-value text-danger">{{ metrics.kpis.escalations }}</div></div></div>
+    <div class="col-6 col-md-4 col-xl-2"><div class="stat-card"><div class="stat-label">Opt-Outs (STOP)</div><div class="stat-value">{{ metrics.kpis.opt_outs }}</div></div></div>
+  </div>
+
+  <!-- Estimated Unit Economics -->
+  <div class="panel-card p-3 mb-4 border-start border-4 border-info">
+    <div class="row align-items-center g-3">
+      <div class="col-md-3">
+        <div class="small text-muted fw-semibold">ESTIMATED AI + CHANNEL COST</div>
+        <div class="fs-5 fw-bold">₹{{ metrics.economics_estimated.estimated_total_cost_inr }}</div>
+      </div>
+      <div class="col-md-3">
+        <div class="small text-muted fw-semibold">EST. COST / RESCUED (TARGET ≤ ₹10)</div>
+        <div class="fs-5 fw-bold {% if metrics.economics_estimated.cost_per_rescued_inr <= 10 %}text-success{% else %}text-danger{% endif %}">₹{{ metrics.economics_estimated.cost_per_rescued_inr }}</div>
+      </div>
+      <div class="col-md-4">
+        <div class="small text-muted fw-semibold">EST. FREIGHT SAVINGS (₹150–200 / RTO)</div>
+        <div class="fs-5 fw-bold text-success">₹{{ metrics.economics_estimated.estimated_savings_min_inr|int }} – ₹{{ metrics.economics_estimated.estimated_savings_max_inr|int }}</div>
+      </div>
+      <div class="col-md-2 text-md-end">
+        <span class="badge badge-soft-info">Estimated Projection</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Charts -->
+  <div class="row g-4 mb-4">
+    <div class="col-lg-6">
+      <div class="panel-card h-100">
+        <div class="panel-header"><span>NDR Reason Distribution</span><span class="badge badge-soft-neutral">{{ metrics.kpis.total_ndrs }} events</span></div>
+        <div class="p-3"><canvas id="reasonChart" height="220"></canvas></div>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="panel-card h-100">
+        <div class="panel-header"><span>Customer Preferred Languages</span><span class="badge badge-soft-neutral">Pilot Set</span></div>
+        <div class="p-3"><canvas id="langChart" height="220"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recent NDRs & Notifications -->
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <div class="panel-card">
+        <div class="panel-header"><span>Recent NDR Events</span><a href="{{ url_for('main.shipments') }}" class="small text-decoration-none">View all &rarr;</a></div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0 small">
+            <thead class="table-light">
+              <tr><th>AWB</th><th>Reason</th><th>Attempt</th><th>Status</th><th></th></tr>
+            </thead>
+            <tbody>
+              {% for e in recent_ndrs %}
+              <tr>
+                <td class="fw-semibold">{{ e.awb }}</td>
+                <td><span class="badge badge-soft-info">{{ e.reason_code }}</span></td>
+                <td>#{{ e.attempt_no }}</td>
+                <td><span class="badge {% if e.status == 'resolved' %}badge-soft-success{% elif e.status == 'open' %}badge-soft-warning{% else %}badge-soft-neutral{% endif %}">{{ e.status }}</span></td>
+                <td class="text-end"><a href="{{ url_for('main.shipment_detail', awb=e.awb) }}" class="btn btn-sm btn-outline-secondary">Details</a></td>
+              </tr>
+              {% else %}
+              <tr><td colspan="5" class="text-center text-muted py-4">No NDR events imported yet. Run <code>python scripts/import_dataset.py</code>.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="panel-card h-100">
+        <div class="panel-header"><span>Operational Alerts</span></div>
+        <div class="list-group list-group-flush small">
+          {% for n in recent_notifs %}
+          <div class="list-group-item">
+            <div class="d-flex justify-content-between">
+              <span class="badge {% if n.level == 'error' %}badge-soft-danger{% elif n.level == 'warning' %}badge-soft-warning{% elif n.level == 'success' %}badge-soft-success{% else %}badge-soft-info{% endif %}">{{ n.category }}</span>
+              <span class="text-muted">{{ n.created_at.strftime('%H:%M') }}</span>
+            </div>
+            <div class="mt-1">{{ n.message }}</div>
+          </div>
+          {% else %}
+          <div class="p-4 text-center text-muted">No alerts yet.</div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const reasonData = {{ metrics.distributions.ndr_reasons | tojson }};
+const langData = {{ metrics.distributions.languages | tojson }};
+
+new Chart(document.getElementById('reasonChart'), {
+  type: 'bar',
+  data: {
+    labels: Object.keys(reasonData),
+    datasets: [{
+      label: 'NDR Events',
+      data: Object.values(reasonData),
+      backgroundColor: '#2563eb',
+      borderRadius: 6
+    }]
+  },
+  options: { responsive: true, plugins: { legend: { display: false } } }
+});
+
+new Chart(document.getElementById('langChart'), {
+  type: 'doughnut',
+  data: {
+    labels: Object.keys(langData),
+    datasets: [{
+      data: Object.values(langData),
+      backgroundColor: ['#0d9488', '#2563eb', '#f59e0b', '#64748b']
+    }]
+  },
+  options: { responsive: true, maintainAspectRatio: false }
+});
+
+document.getElementById('pollTmsBtn')?.addEventListener('click', async () => {
+  const btn = document.getElementById('pollTmsBtn');
+  btn.disabled = true;
+  btn.textContent = 'Polling...';
+  const r = await fetch('/api/tms/poll', { method: 'POST', headers: { 'X-CSRFToken': window.CSRF_TOKEN } });
+  const data = await r.json();
+  alert(r.ok ? `Fetched ${data.fetched}, imported ${data.imported} new NDRs.` : `TMS poll: ${data.error}`);
+  btn.disabled = false;
+  btn.innerHTML = '<i class="bi bi-cloud-download me-1"></i>Poll TMS Feed';
+  if (r.ok && data.imported > 0) location.reload();
+});
+</script>
+{% endblock %}

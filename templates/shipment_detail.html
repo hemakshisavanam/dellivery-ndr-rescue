@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% block title %}{{ shipment.awb }} — Shipment Detail{% endblock %}
+{% block content %}
+<div class="container-fluid px-lg-4 py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+      <a href="{{ url_for('main.shipments') }}" class="small text-decoration-none">&larr; Back to Shipments</a>
+      <h2 class="fw-bold mb-0 mt-1">{{ shipment.awb }} <span class="badge fs-6 align-middle ms-2 {% if shipment.is_opted_out %}badge-soft-danger{% elif shipment.status in ('reattempt_scheduled','address_updated','prepaid_link_sent') %}badge-soft-success{% else %}badge-soft-warning{% endif %}">{{ shipment.status }}</span></h2>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      {% if current_user.has_role('admin', 'ops_lead') and allowed_next_statuses %}
+      <form id="transitionForm" class="d-flex gap-1 align-items-center">
+        <select id="nextStatusSel" class="form-select form-select-sm" style="width:185px">
+          {% for st in allowed_next_statuses %}<option value="{{ st }}">{{ st }}</option>{% endfor %}
+        </select>
+        <button type="submit" class="btn btn-sm btn-outline-info">Transition</button>
+      </form>
+      {% endif %}
+      <button id="startChatDetail" class="btn btn-primary btn-sm" data-awb="{{ shipment.awb }}"><i class="bi bi-chat-dots me-1"></i>Start New AI Chat</button>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-5">
+      <div class="panel-card p-3 mb-4">
+        <h6 class="fw-bold border-bottom pb-2 mb-3">Shipment Summary (PII Masked)</h6>
+        <dl class="row small mb-0">
+          <dt class="col-5 text-muted">Brand</dt><dd class="col-7 fw-semibold">{{ shipment.brand }}</dd>
+          <dt class="col-5 text-muted">NDR Reason</dt><dd class="col-7"><span class="badge badge-soft-info">{{ shipment.ndr_reason }}</span></dd>
+          <dt class="col-5 text-muted">Courier Remark</dt><dd class="col-7">{{ shipment.courier_remark or '-' }}</dd>
+          <dt class="col-5 text-muted">Customer</dt><dd class="col-7">{{ shipment.customer_name }} ({{ shipment.customer_phone_masked }})</dd>
+          <dt class="col-5 text-muted">Masked Address</dt><dd class="col-7">{{ shipment.masked_address }}</dd>
+          <dt class="col-5 text-muted">Payment / COD</dt><dd class="col-7">{{ shipment.payment_mode }} &middot; ₹{{ shipment.cod_amount }}</dd>
+          <dt class="col-5 text-muted">Language</dt><dd class="col-7">{{ (shipment.preferred_language or 'auto') | upper }}</dd>
+          <dt class="col-5 text-muted">Opt-Out</dt><dd class="col-7">{% if shipment.is_opted_out %}<span class="badge badge-soft-danger">STOPPED</span>{% else %}<span class="badge badge-soft-success">Allowed</span>{% endif %}</dd>
+        </dl>
+      </div>
+
+      <div class="panel-card p-3 mb-4">
+        <h6 class="fw-bold border-bottom pb-2 mb-3">Resolutions &amp; TMS Write-backs</h6>
+        {% for r in resolutions %}
+        <div class="border rounded-3 p-2 mb-2 small">
+          <div class="d-flex justify-content-between">
+            <span class="fw-bold">{{ r.resolution_type | upper }}</span>
+            <span class="badge {% if r.tms_writeback_status == 'success' %}badge-soft-success{% elif r.tms_writeback_status == 'failed' %}badge-soft-danger{% else %}badge-soft-warning{% endif %}">{{ r.tms_writeback_status }}</span>
+          </div>
+          <div class="text-muted mt-1">Key: <code>{{ r.idempotency_key }}</code></div>
+          {% if r.last_error %}<div class="text-danger mt-1">{{ r.last_error }}</div>{% endif %}
+        </div>
+        {% else %}
+        <div class="text-muted small">No resolutions recorded yet.</div>
+        {% endfor %}
+      </div>
+
+      <div class="panel-card p-3 mb-4">
+        <h6 class="fw-bold border-bottom pb-2 mb-3">Assigned Delivery Agent &amp; Field Attempts</h6>
+        {% if active_assignment %}
+        <div class="d-flex justify-content-between align-items-center small mb-2 p-2 rounded bg-light">
+          <span><strong>{{ active_assignment.agent.name if active_assignment.agent else 'Agent' }}</strong> <span class="badge badge-soft-info ms-1">{{ active_assignment.priority }}</span></span>
+          <span class="badge badge-soft-success">{{ active_assignment.status }}</span>
+        </div>
+        {% else %}
+        <div class="small text-muted mb-2">No active delivery agent assigned.</div>
+        {% endif %}
+        {% for att in delivery_attempts %}
+        <div class="border rounded-3 p-2 mb-2 small">
+          <div class="d-flex justify-content-between"><strong>Attempt #{{ att.attempt_no }} &middot; {{ att.outcome }}</strong><span class="text-muted">{{ att.attempted_at.strftime('%Y-%m-%d %H:%M') }}</span></div>
+          {% if att.remarks or att.pod_reference %}<div class="text-muted">{{ att.remarks or '' }} {% if att.pod_reference %}&middot; POD: <code>{{ att.pod_reference }}</code>{% endif %}</div>{% endif %}
+        </div>
+        {% else %}
+        <div class="text-muted small">No field delivery attempts logged yet.</div>
+        {% endfor %}
+      </div>
+
+      <div class="panel-card p-3">
+        <h6 class="fw-bold border-bottom pb-2 mb-3">Conversations</h6>
+        {% for c in conversations %}
+        <a href="{{ url_for('main.conversations', id=c.id) }}" class="d-flex justify-content-between align-items-center p-2 border rounded-3 mb-2 text-decoration-none text-dark small">
+          <span><strong>{{ c.id }}</strong> ({{ c.language | upper }})</span>
+          <span class="badge badge-soft-info">{{ c.status }}</span>
+        </a>
+        {% else %}
+        <div class="text-muted small">No conversations started yet.</div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="col-lg-7">
+      <div class="panel-card p-4 mb-4">
+        <h6 class="fw-bold border-bottom pb-2 mb-3">Complete Shipment Timeline</h6>
+        <div class="timeline">
+          {% for t in timeline %}
+          <div class="timeline-item">
+            <span class="timeline-dot {{ t.status }}"></span>
+            <div class="d-flex justify-content-between small">
+              <strong class="text-dark">{{ t.title }}</strong>
+              <span class="text-muted">{{ t.created_at.strftime('%Y-%m-%d %H:%M UTC') }}</span>
+            </div>
+            <div class="small text-muted">
+              {% if t.previous_status and t.new_status %}
+              <span class="badge badge-soft-neutral me-1">{{ t.previous_status }} &rarr; {{ t.new_status }}</span>
+              {% endif %}
+              {{ t.description }} <span class="badge badge-soft-neutral ms-1">{{ t.actor }}</span>
+            </div>
+          </div>
+          {% else %}
+          <div class="text-muted small">No timeline events yet.</div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="panel-card p-4">
+        <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-3">
+          <h6 class="fw-bold mb-0">AI Agent Execution History</h6>
+          <a href="{{ url_for('main.workflow', awb=shipment.awb) }}" class="small text-info text-decoration-none">Visual workflow &rarr;</a>
+        </div>
+        {% for ex in agent_executions %}
+        <div class="border rounded-3 p-2 mb-2 small d-flex justify-content-between align-items-center">
+          <div>
+            <strong class="text-info">{{ ex.agent_name }}</strong>
+            <span class="text-muted ms-1">{{ ex.task_description }}</span>
+          </div>
+          <span class="badge {% if ex.status == 'completed' %}badge-soft-success{% elif ex.status == 'failed' %}badge-soft-danger{% elif ex.status == 'escalated' %}badge-soft-purple{% else %}badge-soft-warning{% endif %}">{{ ex.status }} &middot; {{ '%.1f'|format(ex.duration_ms) }}ms</span>
+        </div>
+        {% else %}
+        <div class="text-muted small">No AI agent runs recorded for this shipment yet.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.getElementById('transitionForm')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const status = document.getElementById('nextStatusSel').value;
+  const reason = prompt(`Reason for transitioning to ${status}:`, '') || '';
+  const r = await fetch(`/api/shipments/{{ shipment.awb }}/transition`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': window.CSRF_TOKEN },
+    body: JSON.stringify({ status, reason })
+  });
+  const d = await r.json();
+  if (r.ok) location.reload();
+  else alert(d.error || 'Transition rejected');
+});
+
+document.getElementById('startChatDetail')?.addEventListener('click', async (e) => {
+  const awb = e.currentTarget.dataset.awb;
+  const r = await fetch(`/api/shipments/${awb}/start-chat`, { method: 'POST', headers: { 'X-CSRFToken': window.CSRF_TOKEN } });
+  const d = await r.json();
+  if (r.ok) location.href = `/conversations?id=${d.conversation.id}`;
+});
+</script>
+{% endblock %}

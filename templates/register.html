@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+{% block title %}Create Account — Dellivery NDR Rescue{% endblock %}
+{% block content %}
+<div class="auth-wrapper">
+  <div class="container">
+    <div class="row justify-content-center">
+      <div class="col-xl-10 col-lg-11">
+        <div class="row g-0 auth-shell">
+          <!-- Left Visual Showcase -->
+          <div class="col-lg-5 auth-showcase">
+            <div>
+              <div class="d-flex align-items-center gap-2 mb-4">
+                <span class="brand-orb"><i class="bi bi-cpu"></i></span>
+                <span class="fw-bold fs-5">Dellivery <span style="color:var(--cyan)">NDR Rescue</span></span>
+              </div>
+              <span class="badge badge-soft-purple mb-3 px-3 py-2">
+                <i class="bi bi-person-plus me-1"></i>Operations Desk Onboarding
+              </span>
+              <h2 class="fw-bold lh-sm mb-3">Join the AI-Assisted Recovery Team</h2>
+              <p class="text-white-50 small mb-4">
+                Monitor live NDR conversations, step in with one-click human takeover, and track verified TMS write-backs across all pilot brands.
+              </p>
+
+              <div class="d-flex flex-column gap-2">
+                <div class="auth-feature">
+                  <i class="bi bi-translate"></i>
+                  <div>
+                    <div class="fw-semibold small">Multilingual Workspace</div>
+                    <div class="text-white-50" style="font-size:0.74rem">English, Hindi, Hinglish &amp; Tamil chats with auto-detection.</div>
+                  </div>
+                </div>
+                <div class="auth-feature">
+                  <i class="bi bi-person-raised-hand"></i>
+                  <div>
+                    <div class="fw-semibold small">Instant Human Takeover</div>
+                    <div class="text-white-50" style="font-size:0.74rem">Pause AI safely, reply directly, and resume when ready.</div>
+                  </div>
+                </div>
+                <div class="auth-feature">
+                  <i class="bi bi-graph-up-arrow"></i>
+                  <div>
+                    <div class="fw-semibold small">Live Cost &amp; RTO Analytics</div>
+                    <div class="text-white-50" style="font-size:0.74rem">Track rescued shipments against the &le; ₹10/rescue goal.</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="pt-4 mt-4 border-top border-secondary border-opacity-25 small text-white-50">
+              <i class="bi bi-lock-fill text-info me-1"></i>Passwords hashed with Werkzeug &middot; Audit logged
+            </div>
+          </div>
+
+          <!-- Right Register Form -->
+          <div class="col-lg-7 auth-form-pane">
+            <div class="mb-3">
+              <h3 class="fw-bold mb-1">Create your account</h3>
+              <p class="text-muted small mb-0">Set up your profile and select your workspace role.</p>
+            </div>
+
+            <form method="post" id="registerForm">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+              <div class="row g-3 mb-3">
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold small" for="regName">Full Name</label>
+                  <div class="input-group auth-input-group">
+                    <span class="input-group-text"><i class="bi bi-person"></i></span>
+                    <input type="text" id="regName" name="name" class="form-control" required placeholder="Fatima Khan">
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold small" for="regEmail">Work Email</label>
+                  <div class="input-group auth-input-group">
+                    <span class="input-group-text"><i class="bi bi-envelope"></i></span>
+                    <input type="email" id="regEmail" name="email" class="form-control" required placeholder="agent@dellivery.local">
+                  </div>
+                </div>
+              </div>
+
+              <div class="mb-3">
+                <label class="form-label fw-semibold small mb-2">Workspace Role <span class="text-muted fw-normal">(Admin &amp; Ops Manager assigned by Admin only)</span></label>
+                <div class="row g-2">
+                  <div class="col-6 role-option">
+                    <input type="radio" name="role" id="roleAgent" value="agent" checked>
+                    <label for="roleAgent"><i class="bi bi-truck d-block fs-6 mb-1 text-info"></i><strong>Delivery Agent</strong></label>
+                  </div>
+                  <div class="col-6 role-option">
+                    <input type="radio" name="role" id="roleViewer" value="viewer">
+                    <label for="roleViewer"><i class="bi bi-eye d-block fs-6 mb-1 text-success"></i><strong>Viewer (Read-only)</strong></label>
+                  </div>
+                </div>
+              </div>
+
+              <div class="row g-3 mb-2">
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold small" for="regPassword">Password</label>
+                  <div class="input-group auth-input-group">
+                    <span class="input-group-text"><i class="bi bi-key"></i></span>
+                    <input type="password" id="regPassword" name="password" class="form-control" minlength="6" required placeholder="Create password">
+                    <button class="btn btn-outline-secondary btn-toggle-pw" type="button" data-target="regPassword"><i class="bi bi-eye"></i></button>
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold small" for="regConfirm">Confirm Password</label>
+                  <div class="input-group auth-input-group">
+                    <span class="input-group-text"><i class="bi bi-shield-check"></i></span>
+                    <input type="password" id="regConfirm" name="confirm_password" class="form-control" minlength="6" required placeholder="Repeat password">
+                    <button class="btn btn-outline-secondary btn-toggle-pw" type="button" data-target="regConfirm"><i class="bi bi-eye"></i></button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Live Password Strength Meter -->
+              <div class="mb-3">
+                <div class="d-flex justify-content-between small mb-1">
+                  <span class="text-muted" style="font-size:0.72rem">Password strength</span>
+                  <span id="pwLabel" class="fw-semibold" style="font-size:0.72rem">Enter password</span>
+                </div>
+                <div class="pw-meter mb-2"><div id="pwBar" class="pw-meter-bar"></div></div>
+                <div class="d-flex flex-wrap gap-3">
+                  <span class="pw-rule" id="rLen"><i class="bi bi-circle me-1"></i>6+ characters</span>
+                  <span class="pw-rule" id="rUpper"><i class="bi bi-circle me-1"></i>Uppercase</span>
+                  <span class="pw-rule" id="rNum"><i class="bi bi-circle me-1"></i>Number</span>
+                  <span class="pw-rule" id="rMatch"><i class="bi bi-circle me-1"></i>Passwords match</span>
+                </div>
+              </div>
+
+              <div class="form-check mb-4">
+                <input class="form-check-input" type="checkbox" id="termsCheck" required>
+                <label class="form-check-label small text-muted" for="termsCheck">
+                  I agree to follow customer privacy, PII masking, and STOP opt-out policies.
+                </label>
+              </div>
+
+              <button type="submit" id="registerSubmit" class="btn btn-primary w-100 py-2 fw-semibold">
+                <i class="bi bi-person-check me-1"></i>Create Command Center Account
+              </button>
+            </form>
+
+            <div class="text-center mt-4 small text-muted">
+              Already have an account?
+              <a href="{{ url_for('auth.login') }}" class="text-info fw-semibold text-decoration-none">Sign in &rarr;</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.querySelectorAll('.btn-toggle-pw').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const input = document.getElementById(btn.dataset.target);
+    const icon = btn.querySelector('i');
+    const isPw = input.type === 'password';
+    input.type = isPw ? 'text' : 'password';
+    icon.className = isPw ? 'bi bi-eye-slash' : 'bi bi-eye';
+  });
+});
+
+const pw = document.getElementById('regPassword');
+const cf = document.getElementById('regConfirm');
+const bar = document.getElementById('pwBar');
+const lbl = document.getElementById('pwLabel');
+
+function setRule(id, ok) {
+  const el = document.getElementById(id);
+  el.classList.toggle('met', ok);
+  el.querySelector('i').className = ok ? 'bi bi-check-circle-fill me-1' : 'bi bi-circle me-1';
+}
+
+function updateStrength() {
+  const v = pw.value || '';
+  const hasLen = v.length >= 6;
+  const hasUp = /[A-Z]/.test(v);
+  const hasNum = /\d/.test(v);
+  const hasSym = /[^A-Za-z0-9]/.test(v);
+  const matches = v.length > 0 && v === (cf.value || '');
+
+  setRule('rLen', hasLen);
+  setRule('rUpper', hasUp);
+  setRule('rNum', hasNum);
+  setRule('rMatch', matches);
+
+  const score = [hasLen, hasUp, hasNum, hasSym].filter(Boolean).length;
+  const meta = [
+    { w: '0%', c: 'transparent', t: 'Enter password' },
+    { w: '25%', c: '#ef4444', t: 'Weak' },
+    { w: '50%', c: '#f59e0b', t: 'Fair' },
+    { w: '75%', c: '#38bdf8', t: 'Good' },
+    { w: '100%', c: '#22c55e', t: 'Strong' },
+  ][v ? Math.max(1, score) : 0];
+  bar.style.width = meta.w;
+  bar.style.backgroundColor = meta.c;
+  lbl.textContent = meta.t;
+  lbl.style.color = v ? meta.c : '';
+}
+
+pw.addEventListener('input', updateStrength);
+cf.addEventListener('input', updateStrength);
+
+document.getElementById('registerForm')?.addEventListener('submit', (e) => {
+  if (!e.target.checkValidity()) return;
+  if (pw.value !== cf.value) {
+    e.preventDefault();
+    cf.focus();
+    alert('Passwords do not match.');
+    return;
+  }
+  const btn = document.getElementById('registerSubmit');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Creating account...';
+});
+</script>
+{% endblock %}

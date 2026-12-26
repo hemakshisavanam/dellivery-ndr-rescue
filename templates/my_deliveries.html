@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}My Deliveries — Delivery Agent Portal{% endblock %}
+{% block content %}
+<div class="container-fluid px-lg-4 py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+      <h2 class="fw-bold mb-1">My Deliveries</h2>
+      <p class="text-muted small mb-0">Assigned field shipments, delivery attempt updates, and personal performance.</p>
+    </div>
+    <span class="badge badge-soft-info px-3 py-2"><i class="bi bi-truck me-1"></i>{{ current_user.name }}</span>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-4"><div class="stat-card"><div class="stat-label">Active Assignments</div><div class="stat-value text-warning">{{ active_count }}</div></div></div>
+    <div class="col-6 col-md-4"><div class="stat-card"><div class="stat-label">Completed Deliveries</div><div class="stat-value text-success">{{ completed_count }}</div></div></div>
+    <div class="col-12 col-md-4"><div class="stat-card"><div class="stat-label">Total Logged Attempts</div><div class="stat-value text-info">{{ attempts|length }}</div></div></div>
+  </div>
+
+  <div class="panel-card mb-4">
+    <div class="panel-header"><span>Zone-Grouped Route Order</span><span class="badge badge-soft-info">{{ route_order|length }} stops (city/pincode zone)</span></div>
+    <div class="p-3 small d-flex flex-wrap gap-2">
+      {% for st in route_order %}
+      <span class="badge badge-soft-neutral px-2 py-2">{{ loop.index }}. {{ st.awb }} &middot; {{ st.city }} {{ st.pincode }}</span>
+      {% else %}
+      <span class="text-muted">No active stops to order yet.</span>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="panel-card mb-4">
+    <div class="panel-header"><span>Assigned Shipments</span><span class="badge badge-soft-info">{{ assignments|length }}</span></div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0 small">
+        <thead><tr><th>AWB</th><th>City / PIN</th><th>Brand</th><th>Priority</th><th>Status</th><th class="text-end">Update Attempt</th></tr></thead>
+        <tbody>
+          {% for a in assignments %}
+          <tr>
+            <td class="fw-semibold"><a href="{{ url_for('main.shipment_detail', awb=a.awb) }}" class="text-decoration-none">{{ a.awb }}</a></td>
+            <td>{{ a.shipment.city }} - {{ a.shipment.pincode }}</td>
+            <td>{{ a.shipment.brand }}</td>
+            <td><span class="badge {% if a.priority in ('urgent','high') %}badge-soft-danger{% else %}badge-soft-neutral{% endif %}">{{ a.priority }}</span></td>
+            <td><span class="badge {% if a.status == 'completed' %}badge-soft-success{% elif a.status == 'active' %}badge-soft-warning{% else %}badge-soft-neutral{% endif %}">{{ a.status }}</span></td>
+            <td class="text-end">
+              {% if a.status == 'active' %}
+              <div class="btn-group btn-group-sm">
+                <button class="btn btn-outline-success attempt-btn" data-awb="{{ a.awb }}" data-outcome="delivered">Delivered</button>
+                <button class="btn btn-outline-warning attempt-btn" data-awb="{{ a.awb }}" data-outcome="customer_unavailable">Unavailable</button>
+                <button class="btn btn-outline-danger attempt-btn" data-awb="{{ a.awb }}" data-outcome="refused">Refused</button>
+              </div>
+              {% else %}
+              <span class="text-muted">—</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" class="text-center text-muted py-4">No shipments assigned to you yet. Ask an Admin or Ops Manager to assign deliveries.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel-card">
+    <div class="panel-header"><span>Recent Field Attempts</span></div>
+    <div class="table-responsive">
+      <table class="table table-sm mb-0 small">
+        <thead><tr><th>Time</th><th>AWB</th><th>Attempt #</th><th>Outcome</th><th>Remarks</th></tr></thead>
+        <tbody>
+          {% for att in attempts %}
+          <tr>
+            <td class="text-muted">{{ att.attempted_at.strftime('%Y-%m-%d %H:%M') }}</td>
+            <td>{{ att.awb }}</td>
+            <td>#{{ att.attempt_no }}</td>
+            <td><span class="badge badge-soft-info">{{ att.outcome }}</span></td>
+            <td class="text-muted">{{ att.failure_reason or att.remarks or '-' }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" class="text-center text-muted py-3">No attempts logged yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.querySelectorAll('.attempt-btn').forEach(btn => btn.addEventListener('click', async () => {
+  const awb = btn.dataset.awb;
+  const outcome = btn.dataset.outcome;
+  const remarks = prompt(`Add remark for ${awb} (${outcome}):`, '') || '';
+  const pod_reference = outcome === 'delivered' ? (prompt('Optional POD reference / receipt ID:', '') || '') : '';
+  const r = await fetch(`/api/shipments/${awb}/delivery-attempt`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': window.CSRF_TOKEN },
+    body: JSON.stringify({ outcome, remarks, pod_reference })
+  });
+  const d = await r.json();
+  if (r.ok) location.reload();
+  else alert(d.error || 'Could not update delivery attempt');
+}));
+</script>
+{% endblock %}

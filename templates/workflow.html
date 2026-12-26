@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Live Agent Workflow — Dellivery NDR Rescue{% endblock %}
+{% block content %}
+<div class="container-fluid px-lg-4 py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+      <h2 class="fw-bold mb-1">Agent Execution Workflow</h2>
+      <p class="text-muted small mb-0">Actual stored sequence of specialized agents invoked for a shipment (zero fabricated animations).</p>
+    </div>
+    <form method="get" class="d-flex gap-2">
+      <select name="awb" class="form-select form-select-sm" style="min-width:220px" onchange="this.form.submit()">
+        <option value="">Select shipment...</option>
+        {% for awb in recent_awbs %}
+        <option value="{{ awb }}" {% if awb == selected_awb %}selected{% endif %}>{{ awb }}</option>
+        {% endfor %}
+      </select>
+      {% if selected_awb %}
+      <a href="{{ url_for('main.shipment_detail', awb=selected_awb) }}" class="btn btn-sm btn-outline-info">Shipment Details</a>
+      {% endif %}
+    </form>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <div class="panel-card p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h6 class="fw-bold mb-0">Execution Pipeline {% if selected_awb %}<span class="text-info ms-1">{{ selected_awb }}</span>{% endif %}</h6>
+          <span class="badge badge-soft-info">{{ executions|length }} steps</span>
+        </div>
+
+        {% if executions %}
+        <div class="workflow-track">
+          {% for ex in executions %}
+          <div class="wf-node status-{{ ex.status }}" onclick='showExecDetail({{ ex.to_dict() | tojson }})'>
+            <div class="agent-icon-box" style="color:var(--cyan)"><i class="bi bi-cpu"></i></div>
+            <div class="flex-grow-1 min-w-0">
+              <div class="d-flex justify-content-between align-items-center">
+                <strong class="text-dark">{{ ex.agent_name }}</strong>
+                <span class="badge {% if ex.status == 'completed' %}badge-soft-success{% elif ex.status == 'failed' %}badge-soft-danger{% elif ex.status == 'escalated' %}badge-soft-purple{% else %}badge-soft-warning{% endif %}">{{ ex.status }}</span>
+              </div>
+              <div class="small text-muted text-truncate">{{ ex.task_description }}</div>
+              <div class="small mt-1" style="font-size:0.72rem;color:var(--cyan)">{{ ex.started_at.strftime('%H:%M:%S.%f')[:-3] }} &middot; {{ '%.2f'|format(ex.duration_ms) }} ms {% if ex.next_agent %}&rarr; {{ ex.next_agent }}{% endif %}</div>
+            </div>
+          </div>
+          {% if not loop.last %}<div class="wf-connector"></div>{% endif %}
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="text-center text-muted py-5">
+          <i class="bi bi-diagram-3 fs-1 d-block mb-2"></i>
+          No workflow executions yet for this shipment. Start or reply to a chat to trace the live multi-agent chain.
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="col-lg-5">
+      <div class="panel-card p-4 sticky-top" style="top:84px">
+        <h6 class="fw-bold border-bottom pb-2 mb-3">Selected Node Details</h6>
+        <div id="execDetail" class="small text-muted">
+          Click any workflow node on the left to inspect its PII-masked input, structured output, duration, and error details.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function showExecDetail(ex) {
+  const esc = (s) => { const d = document.createElement('div'); d.textContent = s ?? '—'; return d.innerHTML; };
+  document.getElementById('execDetail').innerHTML = `
+    <dl class="row mb-0">
+      <dt class="col-4 text-muted">Execution ID</dt><dd class="col-8"><code>${esc(ex.execution_id)}</code></dd>
+      <dt class="col-4 text-muted">Agent</dt><dd class="col-8 fw-bold text-info">${esc(ex.agent_name)}</dd>
+      <dt class="col-4 text-muted">Status</dt><dd class="col-8"><span class="badge badge-soft-info">${esc(ex.status)}</span></dd>
+      <dt class="col-4 text-muted">Duration</dt><dd class="col-8">${esc(ex.duration_ms)} ms</dd>
+      <dt class="col-4 text-muted">Next Agent</dt><dd class="col-8">${esc(ex.next_agent || 'Terminal')}</dd>
+      <dt class="col-12 text-muted mt-2">Input Summary (PII Masked)</dt>
+      <dd class="col-12"><pre class="p-2 rounded bg-light small mb-0" style="white-space:pre-wrap;word-break:break-word">${esc(ex.input_summary_masked)}</pre></dd>
+      <dt class="col-12 text-muted mt-2">Output Summary</dt>
+      <dd class="col-12"><pre class="p-2 rounded bg-light small mb-0" style="white-space:pre-wrap;word-break:break-word">${esc(ex.output_summary)}</pre></dd>
+      ${ex.error_details_masked ? `<dt class="col-12 text-danger mt-2">Error</dt><dd class="col-12 text-danger">${esc(ex.error_details_masked)}</dd>` : ''}
+    </dl>
+  `;
+}
+</script>
+{% endblock %}

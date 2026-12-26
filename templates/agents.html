@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}Multi-Agent Control Center — Dellivery NDR Rescue{% endblock %}
+{% block content %}
+<div class="container-fluid px-lg-4 py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+      <h2 class="fw-bold mb-1">Multi-Agent AI Control Center</h2>
+      <p class="text-muted small mb-0">Live status, latency, and success rates for all 12 specialized recovery agents (real database records only).</p>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{{ url_for('main.workflow') }}" class="btn btn-outline-info btn-sm"><i class="bi bi-bezier2 me-1"></i>Live Workflow</a>
+      <button id="refreshAgents" class="btn btn-primary btn-sm"><i class="bi bi-arrow-clockwise me-1"></i>Refresh</button>
+    </div>
+  </div>
+
+  <!-- Summary KPI Row -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-4 col-xl-2"><div class="stat-card"><div class="stat-label">Total Agents</div><div class="stat-value" style="color:var(--cyan)">{{ data.summary.total_agents }}</div></div></div>
+    <div class="col-6 col-md-4 col-xl-2"><div class="stat-card"><div class="stat-label">Active Agents</div><div class="stat-value text-success">{{ data.summary.active_agents }}</div></div></div>
+    <div class="col-6 col-md-4 col-xl-2"><div class="stat-card"><div class="stat-label">Idle Agents</div><div class="stat-value">{{ data.summary.idle_agents }}</div></div></div>
+    <div class="col-6 col-md-4 col-xl-2"><div class="stat-card"><div class="stat-label">Executions</div><div class="stat-value">{{ data.summary.total_executions }}</div></div></div>
+    <div class="col-6 col-md-4 col-xl-2"><div class="stat-card"><div class="stat-label">Failures</div><div class="stat-value {% if data.summary.failed_executions > 0 %}text-danger{% endif %}">{{ data.summary.failed_executions }}</div></div></div>
+    <div class="col-6 col-md-4 col-xl-2"><div class="stat-card"><div class="stat-label">Success Rate</div><div class="stat-value text-success">{{ data.summary.overall_success_rate ~ '%' if data.summary.overall_success_rate is not none else 'N/A' }}</div></div></div>
+  </div>
+
+  <!-- Live System Health Bar -->
+  <div class="panel-card p-3 mb-4">
+    <div class="row g-3 small align-items-center">
+      <div class="col-6 col-md-2"><span class="text-muted d-block">CPU Usage</span><strong>{{ health.cpu_usage }}</strong></div>
+      <div class="col-6 col-md-2"><span class="text-muted d-block">Memory Usage</span><strong>{{ health.memory_usage }}</strong></div>
+      <div class="col-6 col-md-2"><span class="text-muted d-block">TMS Status</span><strong class="text-info">{{ health.tms_status }}</strong></div>
+      <div class="col-6 col-md-2"><span class="text-muted d-block">Rate Limit</span><strong>{{ health.tms_rate_limit_rpm }} RPM</strong></div>
+      <div class="col-6 col-md-2"><span class="text-muted d-block">AI Provider</span><strong>{{ health.ai_provider }}</strong></div>
+      <div class="col-6 col-md-2"><span class="text-muted d-block">Failed Ops</span><strong class="{% if health.failed_operations > 0 %}text-danger{% else %}text-success{% endif %}">{{ health.failed_operations }}</strong></div>
+    </div>
+  </div>
+
+  <!-- 12 Agent Cards Grid -->
+  <div class="row g-3 mb-4">
+    {% for a in data.agents %}
+    <div class="col-md-6 col-xl-4">
+      <div class="agent-card" style="--accent: {{ a.color }};">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <div class="d-flex align-items-center gap-2">
+            <span class="agent-icon-box" style="color:{{ a.color }}"><i class="bi {{ a.icon }}"></i></span>
+            <div>
+              <div class="fw-bold text-dark"><a href="{{ url_for('main.agent_detail', agent_name=a.name) }}" class="text-decoration-none text-dark">{{ a.display_name }}</a></div>
+              <span class="badge badge-soft-neutral" style="font-size:0.65rem">{{ a.category }}</span>
+              <span class="badge badge-soft-info" style="font-size:0.62rem">{{ a.engine_type }}</span>
+            </div>
+          </div>
+          <span class="badge {% if a.current_status in ('active','completed') %}badge-soft-success{% elif a.current_status == 'failed' %}badge-soft-danger{% elif a.current_status == 'escalated' %}badge-soft-purple{% elif a.current_status in ('waiting','blocked') %}badge-soft-warning{% else %}badge-soft-neutral{% endif %}">
+            {{ a.current_status | upper }}
+          </span>
+        </div>
+        <p class="small text-muted mb-3">{{ a.responsibility }}</p>
+        <div class="row g-2 small border-top pt-2">
+          <div class="col-4"><span class="text-muted d-block" style="font-size:0.7rem">Runs</span><strong>{{ a.total_runs }}</strong></div>
+          <div class="col-4"><span class="text-muted d-block" style="font-size:0.7rem">Avg ms</span><strong>{{ a.avg_duration_ms }}</strong></div>
+          <div class="col-4"><span class="text-muted d-block" style="font-size:0.7rem">Success</span><strong>{{ a.success_rate ~ '%' if a.success_rate is not none else '—' }}</strong></div>
+        </div>
+        <div class="mt-2 small d-flex justify-content-between align-items-center">
+          <span class="text-muted text-truncate" style="max-width:72%">{% if a.last_awb %}Last: <a href="{{ url_for('main.workflow', awb=a.last_awb) }}" class="text-info text-decoration-none">{{ a.last_awb }}</a>{% else %}Idle — awaiting NDR{% endif %}</span>
+          <a href="{{ url_for('main.agent_detail', agent_name=a.name) }}" class="text-info text-decoration-none">Details &rarr;</a>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Live Activity Feed -->
+  <div class="panel-card">
+    <div class="panel-header"><span>Recent Agent Execution Activity</span><a href="{{ url_for('main.logs') }}" class="small text-info text-decoration-none">All logs &rarr;</a></div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0 small">
+        <thead>
+          <tr><th>Time</th><th>Agent</th><th>AWB</th><th>Task</th><th>Status</th><th>Duration</th><th>Next</th></tr>
+        </thead>
+        <tbody>
+          {% for ex in recent_execs %}
+          <tr>
+            <td class="text-muted">{{ ex.started_at.strftime('%H:%M:%S') }}</td>
+            <td class="fw-semibold text-info">{{ ex.agent_name }}</td>
+            <td>{% if ex.awb %}<a href="{{ url_for('main.workflow', awb=ex.awb) }}" class="text-decoration-none">{{ ex.awb }}</a>{% else %}-{% endif %}</td>
+            <td>{{ ex.task_description }}</td>
+            <td><span class="badge {% if ex.status == 'completed' %}badge-soft-success{% elif ex.status == 'failed' %}badge-soft-danger{% elif ex.status == 'escalated' %}badge-soft-purple{% else %}badge-soft-warning{% endif %}">{{ ex.status }}</span></td>
+            <td>{{ '%.2f'|format(ex.duration_ms) }} ms</td>
+            <td class="text-muted">{{ ex.next_agent or '—' }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="7" class="text-center text-muted py-4">No agent executions recorded yet. Start a conversation from Shipments to watch the 12-agent pipeline run live!</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.getElementById('refreshAgents')?.addEventListener('click', () => location.reload());
+</script>
+{% endblock %}

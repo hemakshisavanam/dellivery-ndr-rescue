@@ -1,0 +1,43 @@
+services:
+  - type: web
+    name: dellivery-ndr-rescue
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn "app:create_app()" --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120
+    healthCheckPath: /api/health
+    envVars:
+      - key: FLASK_ENV
+        value: production
+      - key: PYTHON_VERSION
+        value: 3.11.10
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: dellivery-ndr-db
+          property: connectionString
+      - key: TMS_BASE_URL
+        value: https://d2fx6o52qv8n2b.cloudfront.net
+      - key: TMS_API_KEY
+        sync: false
+      - key: TMS_MOCK_MODE
+        value: "false"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.0-flash
+      - key: DEFAULT_ADMIN_EMAIL
+        value: ops@dellivery.local
+      - key: DEFAULT_ADMIN_PASSWORD
+        sync: false
+      - key: DEFAULT_AGENT_EMAIL
+        value: agent@dellivery.local
+      - key: DEFAULT_AGENT_PASSWORD
+        sync: false
+
+databases:
+  - name: dellivery-ndr-db
+    plan: free
+    databaseName: dellivery_ndr
+    user: dellivery_user

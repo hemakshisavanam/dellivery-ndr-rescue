@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Settings & System Health — Dellivery NDR Rescue{% endblock %}
+{% block content %}
+<div class="container-fluid px-lg-4 py-4">
+  <h2 class="fw-bold mb-1">System Health &amp; Settings</h2>
+  <p class="text-muted small mb-4">Live connectivity status and platform configuration (secrets are never displayed).</p>
+
+  <div class="row g-4">
+    <div class="col-lg-6">
+      <div class="panel-card p-4 h-100">
+        <h6 class="fw-bold border-bottom pb-2 mb-3">Integrations &amp; Runtime</h6>
+        <dl class="row small mb-0">
+          <dt class="col-5 text-muted">TMS Integration</dt><dd class="col-7"><span class="badge badge-soft-info">{{ health.tms_status }}</span></dd>
+          <dt class="col-5 text-muted">TMS Rate Limit</dt><dd class="col-7">{{ health.tms_rate_limit_rpm }} requests/minute</dd>
+          <dt class="col-5 text-muted">AI Provider</dt><dd class="col-7">{{ health.ai_provider }}</dd>
+          <dt class="col-5 text-muted">Database</dt><dd class="col-7"><span class="badge badge-soft-success">Connected</span></dd>
+          <dt class="col-5 text-muted">CPU Usage</dt><dd class="col-7">{{ health.cpu_usage }}</dd>
+          <dt class="col-5 text-muted">Memory Usage</dt><dd class="col-7">{{ health.memory_usage }}</dd>
+        </dl>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="panel-card p-4 h-100">
+        <h6 class="fw-bold border-bottom pb-2 mb-3">Guardrails &amp; Safety Policies</h6>
+        <ul class="list-group list-group-flush small">
+          <li class="list-group-item d-flex justify-content-between"><span>STOP / Opt-Out Enforcement</span><span class="badge badge-soft-success">Active</span></li>
+          <li class="list-group-item d-flex justify-content-between"><span>PII Redaction (LLM &amp; Logs)</span><span class="badge badge-soft-success">Active</span></li>
+          <li class="list-group-item d-flex justify-content-between"><span>No-Refund / No-Discount Guard</span><span class="badge badge-soft-success">Active</span></li>
+          <li class="list-group-item d-flex justify-content-between"><span>Max Reminders Policy</span><span class="badge badge-soft-info">1 Reminder</span></li>
+          <li class="list-group-item d-flex justify-content-between"><span>Idempotent Write-backs</span><span class="badge badge-soft-success">Enforced</span></li>
+          <li class="list-group-item d-flex justify-content-between"><span>Eval API Contracts</span><span class="badge badge-soft-success">Preserved</span></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

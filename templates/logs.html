@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Activity Logs — Dellivery NDR Rescue{% endblock %}
+{% block content %}
+<div class="container-fluid px-lg-4 py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+      <h2 class="fw-bold mb-1">Agent Execution &amp; Audit Logs</h2>
+      <p class="text-muted small mb-0">Complete PII-masked observability across all 17 agents and operator actions.</p>
+    </div>
+    <a href="/api/exports/agent-logs.csv" class="btn btn-sm btn-outline-info"><i class="bi bi-download me-1"></i>Export Logs CSV</a>
+  </div>
+
+  <form method="get" class="panel-card p-3 mb-4">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-4"><input type="text" name="q" value="{{ filters.q }}" class="form-control form-control-sm" placeholder="Search AWB or task..."></div>
+      <div class="col-md-3"><input type="text" name="agent" value="{{ filters.agent }}" class="form-control form-control-sm" placeholder="Agent name (e.g. safety_policy)"></div>
+      <div class="col-md-3">
+        <select name="status" class="form-select form-select-sm">
+          <option value="">All Statuses</option>
+          {% for st in ('completed','waiting','blocked','escalated','failed') %}
+          <option value="{{ st }}" {% if filters.status == st %}selected{% endif %}>{{ st }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2 d-flex gap-1">
+        <button class="btn btn-primary btn-sm flex-grow-1" type="submit">Filter</button>
+        <a href="{{ url_for('main.logs') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+      </div>
+    </div>
+  </form>
+
+  <div class="panel-card mb-4">
+    <div class="panel-header"><span>Agent Execution History</span><span class="badge badge-soft-info">{{ executions|length }}</span></div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0 small">
+        <thead><tr><th>Timestamp</th><th>Agent</th><th>AWB</th><th>Status</th><th>Duration</th><th>Output Summary</th></tr></thead>
+        <tbody>
+          {% for ex in executions %}
+          <tr>
+            <td class="text-muted">{{ ex.started_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+            <td class="fw-semibold text-info">{{ ex.agent_name }}</td>
+            <td>{% if ex.awb %}<a href="{{ url_for('main.workflow', awb=ex.awb) }}" class="text-decoration-none">{{ ex.awb }}</a>{% else %}-{% endif %}</td>
+            <td><span class="badge {% if ex.status == 'completed' %}badge-soft-success{% elif ex.status == 'failed' %}badge-soft-danger{% elif ex.status == 'escalated' %}badge-soft-purple{% else %}badge-soft-warning{% endif %}">{{ ex.status }}</span></td>
+            <td>{{ '%.2f'|format(ex.duration_ms) }} ms</td>
+            <td class="text-muted">{{ ex.output_summary[:120] }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" class="text-center text-muted py-4">No execution logs match your filter.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel-card">
+    <div class="panel-header"><span>Operator Audit Trail</span></div>
+    <div class="table-responsive">
+      <table class="table table-sm mb-0 small">
+        <thead><tr><th>Time</th><th>Action</th><th>Entity</th><th>Details</th></tr></thead>
+        <tbody>
+          {% for a in audits %}
+          <tr><td class="text-muted">{{ a.created_at.strftime('%Y-%m-%d %H:%M') }}</td><td><span class="badge badge-soft-info">{{ a.action }}</span></td><td>{{ a.entity_type }}:{{ a.entity_id }}</td><td class="text-muted">{{ a.details_masked or '-' }}</td></tr>
+          {% else %}
+          <tr><td colspan="4" class="text-center text-muted py-3">No operator audit entries yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

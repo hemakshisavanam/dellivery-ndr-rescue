@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Automation & SLA Monitoring — Dellivery NDR Rescue{% endblock %}
+{% block content %}
+<div class="container-fluid px-lg-4 py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+      <h2 class="fw-bold mb-1">Background Automation &amp; SLA Monitor</h2>
+      <p class="text-muted small mb-0">Live SLA thresholds, TMS retry queue, and persistent background job history.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <button class="btn btn-sm btn-outline-warning run-job-btn" data-job="sla_monitor"><i class="bi bi-stopwatch me-1"></i>Run SLA Sweep</button>
+      <button class="btn btn-sm btn-outline-info run-job-btn" data-job="reminder_sweep"><i class="bi bi-bell me-1"></i>Run Reminder Sweep</button>
+      <button class="btn btn-sm btn-outline-primary run-job-btn" data-job="retry_writebacks"><i class="bi bi-arrow-repeat me-1"></i>Retry Failed TMS</button>
+      <button class="btn btn-sm btn-primary run-job-btn" data-job="tms_poll"><i class="bi bi-cloud-download me-1"></i>Poll TMS</button>
+    </div>
+  </div>
+
+  <!-- SLA KPIs -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-4 col-xl-2"><div class="stat-card"><div class="stat-label">Open NDRs</div><div class="stat-value">{{ sla.open_ndrs }}</div></div></div>
+    <div class="col-6 col-md-4 col-xl-2"><div class="stat-card"><div class="stat-label">On Track</div><div class="stat-value text-success">{{ sla.on_track }}</div></div></div>
+    <div class="col-6 col-md-4 col-xl-2"><div class="stat-card"><div class="stat-label">Approaching (&gt;{{ sla.warning_hours }}h)</div><div class="stat-value text-warning">{{ sla.approaching }}</div></div></div>
+    <div class="col-6 col-md-4 col-xl-2"><div class="stat-card"><div class="stat-label">Breached (&gt;{{ sla.breach_hours }}h)</div><div class="stat-value text-danger">{{ sla.breached }}</div></div></div>
+    <div class="col-6 col-md-4 col-xl-2"><div class="stat-card"><div class="stat-label">Failed TMS Sync</div><div class="stat-value {% if sla.failed_sync > 0 %}text-danger{% endif %}">{{ sla.failed_sync }}</div></div></div>
+    <div class="col-6 col-md-4 col-xl-2"><div class="stat-card"><div class="stat-label">Unread Alerts</div><div class="stat-value text-info">{{ sla.unread_notifications }}</div></div></div>
+  </div>
+
+  <div class="panel-card">
+    <div class="panel-header"><span>Background Job Execution History</span><span class="badge badge-soft-info">{{ runs|length }} runs</span></div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0 small">
+        <thead><tr><th>Started</th><th>Job</th><th>Type</th><th>Triggered By</th><th>Status</th><th>Duration</th><th>Result / Error</th></tr></thead>
+        <tbody>
+          {% for r in runs %}
+          <tr>
+            <td class="text-muted">{{ r.started_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+            <td class="fw-semibold">{{ r.job_name }}</td>
+            <td><code>{{ r.job_type }}</code></td>
+            <td class="text-muted">{{ r.triggered_by }}</td>
+            <td><span class="badge {% if r.status == 'completed' %}badge-soft-success{% elif r.status == 'failed' %}badge-soft-danger{% else %}badge-soft-warning{% endif %}">{{ r.status }}</span></td>
+            <td>{{ '%.1f'|format(r.duration_ms) }} ms</td>
+            <td class="text-muted" style="max-width:340px;word-break:break-word">{{ r.error_message or r.result_summary or '-' }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="7" class="text-center text-muted py-4">No background jobs executed yet. Use the buttons above to trigger a real sweep.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.querySelectorAll('.run-job-btn').forEach(btn => btn.addEventListener('click', async () => {
+  const job_type = btn.dataset.job;
+  btn.disabled = true;
+  const r = await fetch('/api/jobs/run', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': window.CSRF_TOKEN },
+    body: JSON.stringify({ job_type })
+  });
+  const d = await r.json();
+  alert(r.ok ? `${d.job.job_name}: ${d.job.status}\n${d.job.result_summary || d.job.error_message || ''}` : (d.error || 'Job failed'));
+  location.reload();
+}));
+</script>
+{% endblock %}

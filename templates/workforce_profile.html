@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}{{ agent.name }} — Agent Profile{% endblock %}
+{% block content %}
+<div class="container-fluid px-lg-4 py-4">
+  <div class="mb-3">
+    {% if current_user.has_role('admin', 'ops_lead') %}
+    <a href="{{ url_for('main.workforce') }}" class="small text-decoration-none">&larr; Back to Workforce</a>
+    {% else %}
+    <a href="{{ url_for('main.my_deliveries') }}" class="small text-decoration-none">&larr; Back to My Deliveries</a>
+    {% endif %}
+  </div>
+
+  <div class="panel-card p-4 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div>
+      <h2 class="fw-bold mb-1">{{ agent.name }}</h2>
+      <div class="text-muted small">{{ agent.email }} &middot; Role: <span class="badge badge-soft-info">{{ agent.role }}</span></div>
+    </div>
+    <span class="badge {% if agent.is_active_user %}badge-soft-success{% else %}badge-soft-danger{% endif %} px-3 py-2">{{ 'ACTIVE' if agent.is_active_user else 'INACTIVE' }}</span>
+  </div>
+
+  {% if stats %}
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3"><div class="stat-card"><div class="stat-label">Total Assigned</div><div class="stat-value">{{ stats.total_assigned }}</div></div></div>
+    <div class="col-6 col-xl-3"><div class="stat-card"><div class="stat-label">Pending Workload</div><div class="stat-value text-warning">{{ stats.pending_workload }}</div></div></div>
+    <div class="col-6 col-xl-3"><div class="stat-card"><div class="stat-label">Successful Deliveries</div><div class="stat-value text-success">{{ stats.successful_deliveries }}</div></div></div>
+    <div class="col-6 col-xl-3"><div class="stat-card"><div class="stat-label">Success Rate</div><div class="stat-value text-info">{{ stats.success_rate_pct ~ '%' if stats.success_rate_pct is not none else 'N/A' }}</div></div></div>
+  </div>
+  {% endif %}
+
+  <div class="row g-4">
+    <div class="col-lg-6">
+      <div class="panel-card">
+        <div class="panel-header"><span>Assignment History</span><span class="badge badge-soft-info">{{ assignments|length }}</span></div>
+        <div class="table-responsive">
+          <table class="table table-sm mb-0 small">
+            <thead><tr><th>AWB</th><th>Priority</th><th>Status</th><th>Assigned</th></tr></thead>
+            <tbody>
+              {% for a in assignments %}
+              <tr>
+                <td><a href="{{ url_for('main.shipment_detail', awb=a.awb) }}" class="text-decoration-none">{{ a.awb }}</a></td>
+                <td>{{ a.priority }}</td>
+                <td><span class="badge {% if a.status == 'completed' %}badge-soft-success{% elif a.status == 'active' %}badge-soft-warning{% else %}badge-soft-neutral{% endif %}">{{ a.status }}</span></td>
+                <td class="text-muted">{{ a.assigned_at.strftime('%Y-%m-%d %H:%M') }}</td>
+              </tr>
+              {% else %}
+              <tr><td colspan="4" class="text-center text-muted py-3">No assignments yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="panel-card">
+        <div class="panel-header"><span>Delivery Attempt History</span><span class="badge badge-soft-info">{{ attempts|length }}</span></div>
+        <div class="table-responsive">
+          <table class="table table-sm mb-0 small">
+            <thead><tr><th>Time</th><th>AWB</th><th>Outcome</th><th>POD / Remark</th></tr></thead>
+            <tbody>
+              {% for att in attempts %}
+              <tr>
+                <td class="text-muted">{{ att.attempted_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                <td>{{ att.awb }}</td>
+                <td><span class="badge badge-soft-info">{{ att.outcome }}</span></td>
+                <td class="text-muted">{{ att.pod_reference or att.failure_reason or att.remarks or '-' }}</td>
+              </tr>
+              {% else %}
+              <tr><td colspan="4" class="text-center text-muted py-3">No delivery attempts yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

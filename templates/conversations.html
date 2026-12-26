@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% block title %}Conversations — Dellivery NDR Rescue{% endblock %}
+{% block content %}
+<div class="container-fluid px-lg-4 py-3">
+  <div class="chat-shell shadow-sm">
+    <!-- Sidebar -->
+    <div class="chat-sidebar">
+      <div class="p-3 border-bottom d-flex justify-content-between align-items-center bg-light">
+        <strong class="small text-uppercase">Active Chats ({{ conversations|length }})</strong>
+        <a href="{{ url_for('main.shipments') }}" class="btn btn-sm btn-outline-primary py-0">+ New</a>
+      </div>
+      {% for c in conversations %}
+      <a href="{{ url_for('main.conversations', id=c.id) }}" class="chat-list-item {% if active_conv and active_conv.id == c.id %}active{% endif %}">
+        <div class="d-flex justify-content-between align-items-center">
+          <strong class="small">{{ c.shipment.customer_name }}</strong>
+          <span class="badge badge-soft-neutral" style="font-size:0.65rem">{{ c.language | upper }}</span>
+        </div>
+        <div class="text-muted" style="font-size:0.75rem">{{ c.awb }} &middot; {{ c.ndr_reason }}</div>
+        <div class="mt-1 d-flex gap-1">
+          <span class="badge {% if c.status == 'resolved' %}badge-soft-success{% elif c.status in ('escalated','opted_out') %}badge-soft-danger{% else %}badge-soft-warning{% endif %}" style="font-size:0.65rem">{{ c.status }}</span>
+          {% if c.handler_mode == 'human' %}<span class="badge badge-soft-info" style="font-size:0.65rem">HUMAN</span>{% endif %}
+        </div>
+      </a>
+      {% else %}
+      <div class="p-4 text-center text-muted small">No conversations yet. Start one from Shipments.</div>
+      {% endfor %}
+    </div>
+
+    <!-- Main Chat Pane -->
+    <div class="chat-main">
+      {% if active_conv %}
+      <div class="chat-header">
+        <div>
+          <div class="fw-bold">{{ active_conv.shipment.customer_name }} <span class="badge badge-soft-neutral ms-1">{{ active_conv.language | upper }}</span></div>
+          <div class="small text-muted">{{ active_conv.awb }} &middot; {{ active_conv.ndr_reason }} &middot; Mode: <strong id="handlerMode">{{ active_conv.handler_mode | upper }}</strong></div>
+        </div>
+        <div class="d-flex gap-1 flex-wrap">
+          <button id="remindBtn" class="btn btn-sm btn-outline-secondary" title="Send max 1 reminder"><i class="bi bi-bell"></i> Remind ({{ active_conv.reminder_count }}/1)</button>
+          {% if active_conv.handler_mode == 'ai' %}
+          <button id="takeoverBtn" class="btn btn-sm btn-warning"><i class="bi bi-person-raised-hand me-1"></i>Take Over</button>
+          {% else %}
+          <button id="resumeAiBtn" class="btn btn-sm btn-success"><i class="bi bi-robot me-1"></i>Resume AI</button>
+          {% endif %}
+        </div>
+      </div>
+
+      <div id="chatMessages" class="chat-messages">
+        {% for m in active_conv.messages.all() %}
+        <div class="bubble {% if m.sender == 'customer' %}bubble-customer{% elif m.sender == 'human' %}bubble-human{% else %}bubble-ai{% endif %}">
+          <div>{{ m.text }}</div>
+          <div class="bubble-meta">
+            <span>{{ m.sender | upper }}</span>
+            {% if m.intent %}<span>&middot; {{ m.intent }}</span>{% endif %}
+            <span>&middot; {{ m.created_at.strftime('%H:%M') }}</span>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+
+      <div class="chat-composer">
+        <div class="d-flex flex-wrap gap-1 mb-2">
+          <button class="btn btn-xs btn-sm btn-light border quick-reply py-0" data-text="Tomorrow morning works">Tomorrow morning</button>
+          <button class="btn btn-xs btn-sm btn-light border quick-reply py-0" data-text="Yes, correct">Yes, correct</button>
+          <button class="btn btn-xs btn-sm btn-light border quick-reply py-0" data-text="Can I pay online instead?">Pay online</button>
+          <button class="btn btn-xs btn-sm btn-light border quick-reply py-0" data-text="STOP">STOP</button>
+        </div>
+        <form id="chatForm" class="d-flex gap-2">
+          <input id="chatInput" type="text" class="form-control" placeholder="{% if active_conv.handler_mode == 'human' %}Send manual ops reply...{% else %}Simulate customer message (EN/HI/Hinglish/TA)...{% endif %}" autocomplete="off">
+          <button type="submit" class="btn btn-primary px-3"><i class="bi bi-send-fill"></i></button>
+        </form>
+      </div>
+      {% else %}
+      <div class="d-flex align-items-center justify-content-center h-100 text-muted">Select a conversation to view messages.</div>
+      {% endif %}
+    </div>
+
+    <!-- Right Info Panel -->
+    {% if active_conv %}
+    <div class="chat-info-panel small">
+      <h6 class="fw-bold border-bottom pb-2 mb-3">Shipment Context</h6>
+      <div class="mb-2"><span class="text-muted d-block">AWB</span><a href="{{ url_for('main.shipment_detail', awb=active_conv.awb) }}" class="fw-semibold">{{ active_conv.awb }}</a></div>
+      <div class="mb-2"><span class="text-muted d-block">Brand</span><strong>{{ active_conv.shipment.brand }}</strong></div>
+      <div class="mb-2"><span class="text-muted d-block">COD Amount</span><strong>₹{{ active_conv.shipment.cod_amount }} ({{ active_conv.shipment.payment_mode }})</strong></div>
+      <div class="mb-2"><span class="text-muted d-block">City / PIN</span>{{ active_conv.shipment.city }} - {{ active_conv.shipment.pincode }}</div>
+      <div class="mb-2"><span class="text-muted d-block">Phone (Masked)</span>{{ active_conv.shipment.customer_phone_masked }}</div>
+      <div class="mb-2"><span class="text-muted d-block">Shipment Status</span><span class="badge badge-soft-info">{{ active_conv.shipment.status }}</span></div>
+      <div class="mb-2"><span class="text-muted d-block">Final Action</span><strong>{{ active_conv.final_action or 'In progress' }}</strong></div>
+      <div class="mb-2"><span class="text-muted d-block">Opt-Out</span>{% if active_conv.is_opted_out %}<span class="badge badge-soft-danger">OPTED OUT</span>{% else %}<span class="badge badge-soft-success">Active</span>{% endif %}</div>
+      <hr>
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="fw-bold mb-0 small">Agent Trace</h6>
+        <a href="{{ url_for('main.workflow', awb=active_conv.awb) }}" class="text-info text-decoration-none" style="font-size:0.72rem">Full graph &rarr;</a>
+      </div>
+      {% for ex in active_agent_execs %}
+      <div class="border rounded p-2 mb-1" style="font-size:0.72rem">
+        <div class="d-flex justify-content-between"><strong class="text-info">{{ ex.agent_name }}</strong><span class="text-muted">{{ '%.1f'|format(ex.duration_ms) }}ms</span></div>
+        <div class="text-muted text-truncate">{{ ex.status }} &middot; {{ ex.task_description }}</div>
+      </div>
+      {% else %}
+      <div class="text-muted" style="font-size:0.72rem">No agent trace recorded yet.</div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+{% if active_conv %}
+<script>
+const CONV_ID = {{ active_conv.id | tojson }};
+let HANDLER_MODE = {{ active_conv.handler_mode | tojson }};
+const box = document.getElementById('chatMessages');
+box.scrollTop = box.scrollHeight;
+
+function renderMessages(msgs) {
+  box.innerHTML = msgs.map(m => {
+    const cls = m.sender === 'customer' ? 'bubble-customer' : (m.sender === 'human' ? 'bubble-human' : 'bubble-ai');
+    const t = (m.created_at || '').slice(11, 16);
+    const esc = document.createElement('div');
+    esc.textContent = m.text;
+    return `<div class="bubble ${cls}"><div>${esc.innerHTML}</div><div class="bubble-meta"><span>${m.sender.toUpperCase()}</span>${m.intent ? ' &middot; ' + m.intent : ''} &middot; ${t}</div></div>`;
+  }).join('');
+  box.scrollTop = box.scrollHeight;
+}
+
+document.getElementById('chatForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  const endpoint = HANDLER_MODE === 'human'
+    ? `/api/conversations/${CONV_ID}/human-message`
+    : `/api/conversations/${CONV_ID}/customer-reply`;
+  const r = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': window.CSRF_TOKEN },
+    body: JSON.stringify({ text })
+  });
+  const d = await r.json();
+  if (!r.ok) { alert(d.error || 'Error sending message'); return; }
+  renderMessages(d.conversation.messages);
+  if (d.conversation.handler_mode !== HANDLER_MODE || d.conversation.is_opted_out) location.reload();
+});
+
+document.querySelectorAll('.quick-reply').forEach(b => b.addEventListener('click', () => {
+  document.getElementById('chatInput').value = b.dataset.text;
+  document.getElementById('chatForm').requestSubmit();
+}));
+
+document.getElementById('takeoverBtn')?.addEventListener('click', async () => {
+  const reason = prompt('Reason for human takeover:', 'Manual ops review') || 'Manual ops review';
+  const r = await fetch(`/api/conversations/${CONV_ID}/takeover`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': window.CSRF_TOKEN },
+    body: JSON.stringify({ reason })
+  });
+  if (r.ok) location.reload();
+});
+
+document.getElementById('resumeAiBtn')?.addEventListener('click', async () => {
+  const r = await fetch(`/api/conversations/${CONV_ID}/resume-ai`, {
+    method: 'POST', headers: { 'X-CSRFToken': window.CSRF_TOKEN }
+  });
+  const d = await r.json();
+  if (r.ok) location.reload(); else alert(d.error || 'Cannot resume AI');
+});
+
+document.getElementById('remindBtn')?.addEventListener('click', async () => {
+  const r = await fetch(`/api/conversations/${CONV_ID}/remind`, {
+    method: 'POST', headers: { 'X-CSRFToken': window.CSRF_TOKEN }
+  });
+  const d = await r.json();
+  alert(d.sent ? 'Single reminder sent (1/1).' : (d.escalated ? 'Max reminders reached. Escalated to ops desk.' : d.reason));
+  location.reload();
+});
+</script>
+{% endif %}
+{% endblock %}

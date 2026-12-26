@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Shipments — Dellivery NDR Rescue{% endblock %}
+{% block content %}
+<div class="container-fluid px-lg-4 py-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <h2 class="fw-bold mb-0">Shipments &amp; NDR Queue</h2>
+      <p class="text-muted small mb-0">{{ pagination.total }} matching records (PII masked).</p>
+    </div>
+    <a href="/api/exports/shipments.csv" class="btn btn-sm btn-outline-info"><i class="bi bi-download me-1"></i>Export CSV</a>
+  </div>
+
+  <form method="get" class="panel-card p-3 mb-4">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-3">
+        <label class="form-label small fw-semibold mb-1">Search</label>
+        <input type="text" name="q" value="{{ filters.q }}" class="form-control form-control-sm" placeholder="AWB, brand, city, name...">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold mb-1">NDR Reason</label>
+        <select name="reason" class="form-select form-select-sm">
+          <option value="">All Reasons</option>
+          {% for r in reasons %}<option value="{{ r }}" {% if filters.reason == r %}selected{% endif %}>{{ r }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold mb-1">Brand</label>
+        <select name="brand" class="form-select form-select-sm">
+          <option value="">All Brands</option>
+          {% for b in brands %}<option value="{{ b }}" {% if filters.brand == b %}selected{% endif %}>{{ b }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold mb-1">Status</label>
+        <select name="status" class="form-select form-select-sm">
+          <option value="">All Statuses</option>
+          {% for s in statuses %}<option value="{{ s }}" {% if filters.status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-1">
+        <label class="form-label small fw-semibold mb-1">Lang</label>
+        <select name="language" class="form-select form-select-sm">
+          <option value="">All</option>
+          <option value="en" {% if filters.language == 'en' %}selected{% endif %}>EN</option>
+          <option value="hi" {% if filters.language == 'hi' %}selected{% endif %}>HI</option>
+          <option value="ta" {% if filters.language == 'ta' %}selected{% endif %}>TA</option>
+          <option value="null" {% if filters.language == 'null' %}selected{% endif %}>Auto</option>
+        </select>
+      </div>
+      <div class="col-md-2 d-flex gap-1">
+        <button class="btn btn-primary btn-sm flex-grow-1" type="submit">Filter</button>
+        <a href="{{ url_for('main.shipments') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+      </div>
+    </div>
+  </form>
+
+  <div class="panel-card overflow-hidden">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0 small">
+        <thead class="table-light">
+          <tr><th>AWB</th><th>Brand</th><th>Customer</th><th>City / PIN</th><th>COD</th><th>NDR Reason</th><th>Lang</th><th>Status</th><th class="text-end">Actions</th></tr>
+        </thead>
+        <tbody>
+          {% for s in pagination.items %}
+          <tr>
+            <td class="fw-semibold"><a href="{{ url_for('main.shipment_detail', awb=s.awb) }}" class="text-decoration-none">{{ s.awb }}</a></td>
+            <td>{{ s.brand }}</td>
+            <td>{{ s.customer_name }}<div class="text-muted">{{ s.customer_phone_masked }}</div></td>
+            <td>{{ s.city }}<div class="text-muted">{{ s.pincode }}</div></td>
+            <td>₹{{ s.cod_amount }}</td>
+            <td><span class="badge badge-soft-info">{{ s.ndr_reason }}</span></td>
+            <td><span class="badge badge-soft-neutral">{{ (s.preferred_language or 'auto') | upper }}</span></td>
+            <td><span class="badge {% if s.status in ('reattempt_scheduled','address_updated','prepaid_link_sent') %}badge-soft-success{% elif s.status in ('opted_out','rto_initiated') %}badge-soft-danger{% else %}badge-soft-warning{% endif %}">{{ s.status }}</span></td>
+            <td class="text-end">
+              <button class="btn btn-sm btn-outline-primary start-chat-btn" data-awb="{{ s.awb }}">Start Chat</button>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="p-3 d-flex justify-content-between align-items-center border-top">
+      <span class="small text-muted">Page {{ pagination.page }} of {{ pagination.pages or 1 }}</span>
+      <div class="btn-group btn-group-sm">
+        {% if pagination.has_prev %}
+        <a class="btn btn-outline-secondary" href="{{ url_for('main.shipments', page=pagination.prev_num, **filters) }}">&laquo; Prev</a>
+        {% endif %}
+        {% if pagination.has_next %}
+        <a class="btn btn-outline-secondary" href="{{ url_for('main.shipments', page=pagination.next_num, **filters) }}">Next &raquo;</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.querySelectorAll('.start-chat-btn').forEach(btn => {
+  btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    const r = await fetch(`/api/shipments/${btn.dataset.awb}/start-chat`, {
+      method: 'POST',
+      headers: { 'X-CSRFToken': window.CSRF_TOKEN }
+    });
+    const d = await r.json();
+    if (r.ok) location.href = `/conversations?id=${d.conversation.id}`;
+    else { alert(d.error || 'Could not start chat'); btn.disabled = false; }
+  });
+});
+</script>
+{% endblock %}

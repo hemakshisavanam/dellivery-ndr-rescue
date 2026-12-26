@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Operations Queue — Dellivery NDR Rescue{% endblock %}
+{% block content %}
+<div class="container-fluid px-lg-4 py-4">
+  <h2 class="fw-bold mb-1">Operations &amp; Escalations Console</h2>
+  <p class="text-muted small mb-4">Human-in-the-loop escalations, failed TMS write-backs, STOP opt-out registry, and masked audit logs.</p>
+
+  <div class="row g-4">
+    <div class="col-lg-6">
+      <div class="panel-card h-100">
+        <div class="panel-header"><span>Human Escalation Queue</span><span class="badge badge-soft-danger">{{ escalated|length }}</span></div>
+        <div class="list-group list-group-flush small">
+          {% for c in escalated %}
+          <a href="{{ url_for('main.conversations', id=c.id) }}" class="list-group-item list-group-item-action">
+            <div class="d-flex justify-content-between"><strong>{{ c.awb }}</strong><span class="badge badge-soft-warning">{{ c.final_action or 'escalated' }}</span></div>
+            <div class="text-muted">{{ c.takeover_reason or 'Requires human review' }}</div>
+          </a>
+          {% else %}
+          <div class="p-4 text-center text-muted">No active escalations.</div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <div class="panel-card h-100">
+        <div class="panel-header"><span>Failed TMS Write-backs</span><span class="badge badge-soft-danger">{{ failed_writes|length }}</span></div>
+        <div class="list-group list-group-flush small">
+          {% for r in failed_writes %}
+          <div class="list-group-item d-flex justify-content-between align-items-center">
+            <div>
+              <strong>{{ r.awb }} &middot; {{ r.resolution_type }}</strong>
+              <div class="text-danger">{{ r.last_error }}</div>
+            </div>
+            <button class="btn btn-sm btn-outline-primary retry-btn" data-id="{{ r.id }}">Retry</button>
+          </div>
+          {% else %}
+          <div class="p-4 text-center text-muted">All TMS write-backs synced cleanly.</div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-5">
+      <div class="panel-card">
+        <div class="panel-header"><span>Opt-Out Registry (STOP)</span><span class="badge badge-soft-neutral">{{ opt_outs|length }}</span></div>
+        <div class="table-responsive">
+          <table class="table table-sm mb-0 small">
+            <thead class="table-light"><tr><th>AWB</th><th>Brand</th><th>Customer</th></tr></thead>
+            <tbody>
+              {% for s in opt_outs %}
+              <tr><td>{{ s.awb }}</td><td>{{ s.brand }}</td><td>{{ s.customer_phone_masked }}</td></tr>
+              {% else %}
+              <tr><td colspan="3" class="text-center text-muted py-3">No opt-outs recorded.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-7">
+      <div class="panel-card">
+        <div class="panel-header"><span>Recent Audit Logs</span></div>
+        <div class="table-responsive">
+          <table class="table table-sm mb-0 small">
+            <thead class="table-light"><tr><th>Time</th><th>Action</th><th>Entity</th><th>Details</th></tr></thead>
+            <tbody>
+              {% for a in audits %}
+              <tr><td>{{ a.created_at.strftime('%Y-%m-%d %H:%M') }}</td><td><span class="badge badge-soft-info">{{ a.action }}</span></td><td>{{ a.entity_type }}:{{ a.entity_id }}</td><td class="text-muted">{{ a.details_masked or '-' }}</td></tr>
+              {% else %}
+              <tr><td colspan="4" class="text-center text-muted py-3">No audit entries yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.querySelectorAll('.retry-btn').forEach(btn => btn.addEventListener('click', async () => {
+  btn.disabled = true;
+  const r = await fetch(`/api/resolutions/${btn.dataset.id}/retry`, { method: 'POST', headers: { 'X-CSRFToken': window.CSRF_TOKEN } });
+  const d = await r.json();
+  alert(r.ok ? `Status: ${d.resolution.tms_writeback_status}` : d.error);
+  location.reload();
+}));
+</script>
+{% endblock %}

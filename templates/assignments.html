@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Shipment Assignments — Dellivery NDR Rescue{% endblock %}
+{% block content %}
+<div class="container-fluid px-lg-4 py-4">
+  <h2 class="fw-bold mb-1">Delivery Agent Assignments</h2>
+  <p class="text-muted small mb-4">Assign shipments manually or let the Shipment Assignment Agent pick the least-loaded active agent.</p>
+
+  <div class="row g-3 mb-4">
+    {% for w in workloads %}
+    <div class="col-md-4 col-xl-3">
+      <div class="stat-card">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <strong class="text-dark">{{ w.name }}</strong>
+          <span class="badge badge-soft-success">ACTIVE</span>
+        </div>
+        <div class="small text-muted mb-2">{{ w.email }}</div>
+        <div class="fs-4 fw-bold text-info">{{ w.active_count }} <span class="fs-6 fw-normal text-muted">active</span></div>
+      </div>
+    </div>
+    {% else %}
+    <div class="col-12"><div class="alert alert-warning">No active delivery agents found. Create or enable an agent account in Admin Control.</div></div>
+    {% endfor %}
+  </div>
+
+  <div class="panel-card mb-4">
+    <div class="panel-header"><span>Assign Shipments</span><span class="badge badge-soft-info">{{ unassigned|length }} candidates</span></div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0 small">
+        <thead><tr><th>AWB</th><th>City / PIN</th><th>Brand</th><th>NDR Reason</th><th>Status</th><th class="text-end">Assign To</th></tr></thead>
+        <tbody>
+          {% for s in unassigned %}
+          <tr>
+            <td class="fw-semibold"><a href="{{ url_for('main.shipment_detail', awb=s.awb) }}" class="text-decoration-none">{{ s.awb }}</a></td>
+            <td>{{ s.city }} - {{ s.pincode }}</td>
+            <td>{{ s.brand }}</td>
+            <td><span class="badge badge-soft-info">{{ s.ndr_reason }}</span></td>
+            <td><span class="badge badge-soft-warning">{{ s.status }}</span></td>
+            <td class="text-end">
+              <div class="d-inline-flex gap-1">
+                <select class="form-select form-select-sm agent-select" data-awb="{{ s.awb }}" style="width:170px">
+                  <option value="">Auto (Least Loaded)</option>
+                  {% for w in workloads %}<option value="{{ w.id }}">{{ w.name }} ({{ w.active_count }})</option>{% endfor %}
+                </select>
+                <button class="btn btn-sm btn-primary assign-btn" data-awb="{{ s.awb }}">Assign</button>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel-card">
+    <div class="panel-header"><span>Active Assignments</span><span class="badge badge-soft-success">{{ active_assignments|length }}</span></div>
+    <div class="table-responsive">
+      <table class="table table-sm mb-0 small">
+        <thead><tr><th>AWB</th><th>Agent</th><th>Priority</th><th>Assigned At</th></tr></thead>
+        <tbody>
+          {% for a in active_assignments %}
+          <tr>
+            <td><a href="{{ url_for('main.shipment_detail', awb=a.awb) }}" class="text-decoration-none">{{ a.awb }}</a></td>
+            <td>{{ a.agent.name if a.agent else '-' }}</td>
+            <td><span class="badge {% if a.priority in ('urgent','high') %}badge-soft-danger{% else %}badge-soft-neutral{% endif %}">{{ a.priority }}</span></td>
+            <td class="text-muted">{{ a.assigned_at.strftime('%Y-%m-%d %H:%M') }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" class="text-center text-muted py-3">No active assignments yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.querySelectorAll('.assign-btn').forEach(btn => btn.addEventListener('click', async () => {
+  const awb = btn.dataset.awb;
+  const sel = document.querySelector(`.agent-select[data-awb="${awb}"]`);
+  const agent_user_id = sel.value || null;
+  btn.disabled = true;
+  const r = await fetch(`/api/shipments/${awb}/assign`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': window.CSRF_TOKEN },
+    body: JSON.stringify({ agent_user_id })
+  });
+  const d = await r.json();
+  if (r.ok) location.reload();
+  else { alert(d.error || 'Assignment failed'); btn.disabled = false; }
+}));
+</script>
+{% endblock %}

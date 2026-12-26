@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}{{ agent.display_name }} — Agent Detail{% endblock %}
+{% block content %}
+<div class="container-fluid px-lg-4 py-4">
+  <div class="mb-3">
+    <a href="{{ url_for('main.agents') }}" class="small text-decoration-none">&larr; Back to Multi-Agent Center</a>
+  </div>
+
+  <div class="panel-card p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+      <div class="d-flex align-items-center gap-3">
+        <span class="agent-icon-box" style="width:52px;height:52px;font-size:1.5rem;color:{{ agent.color }}"><i class="bi {{ agent.icon }}"></i></span>
+        <div>
+          <h2 class="fw-bold mb-1">{{ agent.display_name }}</h2>
+          <div class="d-flex flex-wrap gap-2">
+            <span class="badge badge-soft-neutral">{{ agent.category }}</span>
+            <span class="badge badge-soft-info">{{ agent.engine_type }}</span>
+            <code class="small">{{ agent.name }}</code>
+          </div>
+        </div>
+      </div>
+      <a href="{{ url_for('main.logs', agent=agent.name) }}" class="btn btn-sm btn-outline-info">Open in Activity Logs</a>
+    </div>
+    <p class="text-muted mt-3 mb-2">{{ agent.responsibility }}</p>
+    <div class="small">
+      <strong class="text-muted">Allowed Tools:</strong>
+      {% for t in agent.allowed_tools %}<span class="badge badge-soft-purple ms-1">{{ t }}</span>{% endfor %}
+    </div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-3"><div class="stat-card"><div class="stat-label">Recent Runs</div><div class="stat-value">{{ stats.total }}</div></div></div>
+    <div class="col-6 col-md-3"><div class="stat-card"><div class="stat-label">Failed Runs</div><div class="stat-value {% if stats.failed > 0 %}text-danger{% endif %}">{{ stats.failed }}</div></div></div>
+    <div class="col-6 col-md-3"><div class="stat-card"><div class="stat-label">Avg Latency</div><div class="stat-value">{{ stats.avg_ms }} <span class="fs-6 text-muted">ms</span></div></div></div>
+    <div class="col-6 col-md-3"><div class="stat-card"><div class="stat-label">Success Rate</div><div class="stat-value text-success">{{ stats.success_rate ~ '%' if stats.success_rate is not none else 'N/A' }}</div></div></div>
+  </div>
+
+  <div class="panel-card">
+    <div class="panel-header"><span>Execution History</span><span class="badge badge-soft-info">{{ executions|length }} records</span></div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0 small">
+        <thead><tr><th>Time</th><th>AWB</th><th>Status</th><th>Duration</th><th>Task</th><th>Output Summary</th></tr></thead>
+        <tbody>
+          {% for ex in executions %}
+          <tr>
+            <td class="text-muted">{{ ex.started_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+            <td>{% if ex.awb %}<a href="{{ url_for('main.workflow', awb=ex.awb) }}" class="text-decoration-none">{{ ex.awb }}</a>{% else %}-{% endif %}</td>
+            <td><span class="badge {% if ex.status == 'completed' %}badge-soft-success{% elif ex.status == 'failed' %}badge-soft-danger{% elif ex.status == 'escalated' %}badge-soft-purple{% else %}badge-soft-warning{% endif %}">{{ ex.status }}</span></td>
+            <td>{{ '%.2f'|format(ex.duration_ms) }} ms</td>
+            <td>{{ ex.task_description }}</td>
+            <td class="text-muted">{{ ex.output_summary[:100] }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" class="text-center text-muted py-4">No executions recorded for this agent yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

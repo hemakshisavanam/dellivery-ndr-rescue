@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Dellivery NDR Rescue — AI Failed Delivery Recovery{% endblock %}
+{% block content %}
+<section class="hero-section">
+  <div class="container py-3">
+    <div class="row align-items-center g-4">
+      <div class="col-lg-7">
+        <span class="badge bg-info bg-opacity-25 text-info border border-info border-opacity-25 px-3 py-2 mb-3">
+          <i class="bi bi-stars me-1"></i>Built for Dellivery Pilot Pack v1.1
+        </span>
+        <h1 class="display-5 fw-bold lh-sm mb-3">Rescue Failed COD Deliveries Before They Become RTOs.</h1>
+        <p class="lead text-white-50 mb-4">
+          Automated multilingual NDR outreach in English, Hindi, Hinglish &amp; Tamil with idempotent TMS write-backs,
+          pincode serviceability validation, PII redaction, and instant human takeover.
+        </p>
+        <div class="d-flex flex-wrap gap-2">
+          {% if current_user.is_authenticated %}
+            <a href="{{ url_for('main.dashboard') }}" class="btn btn-primary btn-lg px-4"><i class="bi bi-speedometer2 me-2"></i>Open Operations Console</a>
+            <a href="{{ url_for('main.conversations') }}" class="btn btn-outline-light btn-lg px-4"><i class="bi bi-chat-dots me-2"></i>Customer Chat</a>
+          {% else %}
+            <a href="{{ url_for('auth.login') }}" class="btn btn-primary btn-lg px-4"><i class="bi bi-box-arrow-in-right me-2"></i>Sign in to Console</a>
+            <a href="{{ url_for('auth.register') }}" class="btn btn-outline-light btn-lg px-4">Create Agent Account</a>
+          {% endif %}
+        </div>
+      </div>
+      <div class="col-lg-5">
+        <div class="card bg-white text-dark border-0 shadow-lg rounded-4 p-4">
+          <h6 class="text-uppercase text-muted fw-bold small mb-3">Live Database Snapshot</h6>
+          <div class="row g-3">
+            <div class="col-6">
+              <div class="p-3 rounded-3 bg-light">
+                <div class="small text-muted">Shipments Loaded</div>
+                <div class="fs-3 fw-bold text-primary">{{ metrics.kpis.total_shipments }}</div>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="p-3 rounded-3 bg-light">
+                <div class="small text-muted">NDR Events</div>
+                <div class="fs-3 fw-bold text-dark">{{ metrics.kpis.total_ndrs }}</div>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="p-3 rounded-3 bg-light">
+                <div class="small text-muted">Rescued</div>
+                <div class="fs-3 fw-bold text-success">{{ metrics.kpis.rescued_shipments }}</div>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="p-3 rounded-3 bg-light">
+                <div class="small text-muted">Open Cases</div>
+                <div class="fs-3 fw-bold text-warning">{{ metrics.kpis.open_ndrs }}</div>
+              </div>
+            </div>
+          </div>
+          <div class="small text-muted mt-3"><i class="bi bi-database-check me-1"></i>Metrics read live from the application database.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="container py-5">
+  <div class="row g-4">
+    <div class="col-md-4">
+      <div class="stat-card">
+        <i class="bi bi-translate fs-2 text-primary mb-2 d-block"></i>
+        <h5 class="fw-bold">4-Language Recovery Agent</h5>
+        <p class="text-muted small mb-0">Understands English, Hindi (Devanagari), Hinglish, and Tamil messages—rescheduling slots, validating addresses, switching COD to prepaid, and respecting STOP.</p>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="stat-card">
+        <i class="bi bi-arrow-repeat fs-2 text-teal mb-2 d-block" style="color:var(--teal)"></i>
+        <h5 class="fw-bold">Resilient &amp; Idempotent TMS</h5>
+        <p class="text-muted small mb-0">Enforces the 30 RPM rate limit, retries HTTP 429/5xx safely, sends <code>Idempotency-Key</code> on every write, and verifies state before retrying ambiguous timeouts.</p>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="stat-card">
+        <i class="bi bi-shield-lock fs-2 text-success mb-2 d-block"></i>
+        <h5 class="fw-bold">Safety, PII Masking &amp; Takeover</h5>
+        <p class="text-muted small mb-0">Zero phone numbers or addresses sent to third-party LLMs. Strict no-refund/no-discount guardrails, single-reminder policy, and one-click human takeover.</p>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

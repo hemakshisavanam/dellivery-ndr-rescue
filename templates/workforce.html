@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Delivery Workforce — Dellivery NDR Rescue{% endblock %}
+{% block content %}
+<div class="container-fluid px-lg-4 py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+      <h2 class="fw-bold mb-1">Delivery Workforce Management</h2>
+      <p class="text-muted small mb-0">Real database-backed delivery agent availability, workloads, and completion analytics.</p>
+    </div>
+    <a href="{{ url_for('main.assignments_page') }}" class="btn btn-sm btn-primary"><i class="bi bi-person-check me-1"></i>Assign Shipments</a>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3"><div class="stat-card"><div class="stat-label">Total Agents</div><div class="stat-value">{{ summary.total_agents }}</div></div></div>
+    <div class="col-6 col-xl-3"><div class="stat-card"><div class="stat-label">Active Agents</div><div class="stat-value text-success">{{ summary.active_agents }}</div></div></div>
+    <div class="col-6 col-xl-3"><div class="stat-card"><div class="stat-label">Pending Workload</div><div class="stat-value text-warning">{{ summary.total_pending }}</div></div></div>
+    <div class="col-6 col-xl-3"><div class="stat-card"><div class="stat-label">Successful Deliveries</div><div class="stat-value text-info">{{ summary.total_delivered }}</div></div></div>
+  </div>
+
+  <div class="panel-card">
+    <div class="panel-header"><span>Delivery Agent Performance</span><span class="badge badge-soft-info">{{ perf|length }} agents</span></div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0 small">
+        <thead>
+          <tr><th>Agent</th><th>Status</th><th>Assigned</th><th>Pending</th><th>Completed</th><th>Failed Attempts</th><th>Success Rate</th><th>Avg Time</th><th class="text-end">Profile</th></tr>
+        </thead>
+        <tbody>
+          {% for p in perf %}
+          <tr>
+            <td><strong>{{ p.name }}</strong><div class="text-muted">{{ p.email }}</div></td>
+            <td><span class="badge {% if p.is_active %}badge-soft-success{% else %}badge-soft-danger{% endif %}">{{ 'Active' if p.is_active else 'Inactive' }}</span></td>
+            <td>{{ p.total_assigned }}</td>
+            <td>{{ p.pending_workload }}</td>
+            <td class="text-success fw-semibold">{{ p.completed }}</td>
+            <td class="{% if p.failed_attempts > 0 %}text-danger{% endif %}">{{ p.failed_attempts }}</td>
+            <td>{{ p.success_rate_pct ~ '%' if p.success_rate_pct is not none else '—' }}</td>
+            <td>{{ p.avg_completion_min ~ ' min' if p.avg_completion_min is not none else '—' }}</td>
+            <td class="text-end"><a href="{{ url_for('main.workforce_profile', user_id=p.id) }}" class="btn btn-sm btn-outline-info">View</a></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="9" class="text-center text-muted py-4">No delivery agents registered yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

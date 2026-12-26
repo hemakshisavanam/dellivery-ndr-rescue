@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% block title %}Sign In — Dellivery NDR Rescue{% endblock %}
+{% block content %}
+<div class="auth-wrapper">
+  <div class="container">
+    <div class="row justify-content-center">
+      <div class="col-xl-10 col-lg-11">
+        <div class="row g-0 auth-shell">
+          <!-- Left Visual Showcase -->
+          <div class="col-lg-6 auth-showcase">
+            <div>
+              <div class="d-flex align-items-center gap-2 mb-4">
+                <span class="brand-orb"><i class="bi bi-cpu"></i></span>
+                <span class="fw-bold fs-5">Dellivery <span style="color:var(--cyan)">NDR Rescue</span></span>
+              </div>
+              <span class="badge badge-soft-info mb-3 px-3 py-2">
+                <i class="bi bi-stars me-1"></i>Enterprise Multi-Agent AI Platform
+              </span>
+              <h2 class="fw-bold lh-sm mb-3">Autonomous Failed Delivery Recovery Command Center</h2>
+              <p class="text-white-50 small mb-4">
+                Coordinate 17 specialized AI agents across English, Hindi, Hinglish, and Tamil to recover failed COD deliveries before they turn into costly RTOs.
+              </p>
+
+              <div class="d-flex flex-column gap-2">
+                <div class="auth-feature">
+                  <i class="bi bi-diagram-3"></i>
+                  <div>
+                    <div class="fw-semibold small">17 Coordinated AI Agents</div>
+                    <div class="text-white-50" style="font-size:0.74rem">Conditional routing with live workflow inspection &amp; execution audit trail.</div>
+                  </div>
+                </div>
+                <div class="auth-feature">
+                  <i class="bi bi-hdd-network"></i>
+                  <div>
+                    <div class="fw-semibold small">Idempotent TMS Integration (30 RPM)</div>
+                    <div class="text-white-50" style="font-size:0.74rem">Retries HTTP 429/5xx safely and verifies state after uncertain timeouts.</div>
+                  </div>
+                </div>
+                <div class="auth-feature">
+                  <i class="bi bi-shield-check"></i>
+                  <div>
+                    <div class="fw-semibold small">Safety &amp; PII Masking Built In</div>
+                    <div class="text-white-50" style="font-size:0.74rem">Strict STOP opt-out, zero refund/discount promises, and human takeover.</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="pt-4 mt-4 border-top border-secondary border-opacity-25 d-flex justify-content-between small text-white-50">
+              <span><i class="bi bi-check-circle-fill text-success me-1"></i>300/300 Eval Score</span>
+              <span>Pilot Pack v1.1 &middot; 2,000 NDRs</span>
+            </div>
+          </div>
+
+          <!-- Right Sign-In Form -->
+          <div class="col-lg-6 auth-form-pane d-flex flex-column justify-content-center">
+            <div class="mb-4">
+              <h3 class="fw-bold mb-1">Welcome back</h3>
+              <p class="text-muted small mb-0">Sign in to access your operations console and live agent workflows.</p>
+            </div>
+
+            <form method="post" id="loginForm">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+              <div class="mb-3">
+                <label class="form-label fw-semibold small" for="loginEmail">Work Email</label>
+                <div class="input-group auth-input-group">
+                  <span class="input-group-text"><i class="bi bi-envelope"></i></span>
+                  <input type="email" id="loginEmail" name="email" class="form-control" required placeholder="ops@dellivery.local" autocomplete="email">
+                </div>
+              </div>
+
+              <div class="mb-3">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <label class="form-label fw-semibold small mb-0" for="loginPassword">Password</label>
+                  <span class="small text-muted" style="font-size:0.74rem"><i class="bi bi-shield-lock me-1"></i>Session encrypted</span>
+                </div>
+                <div class="input-group auth-input-group">
+                  <span class="input-group-text"><i class="bi bi-key"></i></span>
+                  <input type="password" id="loginPassword" name="password" class="form-control" required placeholder="Enter your password" autocomplete="current-password">
+                  <button class="btn btn-outline-secondary btn-toggle-pw" type="button" data-target="loginPassword" title="Show/hide password">
+                    <i class="bi bi-eye"></i>
+                  </button>
+                </div>
+              </div>
+
+              <div class="d-flex justify-content-between align-items-center mb-4">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" name="remember" id="rem">
+                  <label class="form-check-label small text-muted" for="rem">Keep me signed in (8h)</label>
+                </div>
+                <span class="badge badge-soft-neutral" style="font-size:0.68rem">RBAC Protected</span>
+              </div>
+
+              <button type="submit" id="loginSubmit" class="btn btn-primary w-100 py-2 fw-semibold">
+                <i class="bi bi-box-arrow-in-right me-1"></i>Sign In to Command Center
+              </button>
+            </form>
+
+            {% if config.get('DEBUG') %}
+            <div class="mt-4 p-3 rounded-3 bg-light border small">
+              <div class="fw-semibold text-dark mb-2">Choose Portal (Local Dev Demo Accounts)</div>
+              <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-sm btn-outline-info flex-grow-1" id="fillDemoAdmin">
+                  <i class="bi bi-shield-lock me-1"></i>Admin (ops@dellivery.local)
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-primary flex-grow-1" id="fillDemoAgent">
+                  <i class="bi bi-headset me-1"></i>Agent (agent@dellivery.local)
+                </button>
+              </div>
+              <div id="demoHint" class="text-muted mt-2" style="font-size:0.75rem">
+                Admin password: <code>ChangeMe123!</code> &middot; Agent password: <code>Agent123!</code>
+              </div>
+            </div>
+            {% endif %}
+
+            <div class="text-center mt-4 small text-muted">
+              New to the NDR desk?
+              <a href="{{ url_for('auth.register') }}" class="text-info fw-semibold text-decoration-none">Create an account &rarr;</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.querySelectorAll('.btn-toggle-pw').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const input = document.getElementById(btn.dataset.target);
+    const icon = btn.querySelector('i');
+    const isPw = input.type === 'password';
+    input.type = isPw ? 'text' : 'password';
+    icon.className = isPw ? 'bi bi-eye-slash' : 'bi bi-eye';
+  });
+});
+
+{% if config.get('DEBUG') %}
+document.getElementById('fillDemoAdmin')?.addEventListener('click', () => {
+  document.getElementById('loginEmail').value = 'ops@dellivery.local';
+  const pw = document.getElementById('loginPassword');
+  pw.value = '';
+  pw.placeholder = 'Admin password';
+  pw.focus();
+  document.getElementById('demoHint').innerHTML = 'Selected <strong>Admin</strong> — enter password <code>ChangeMe123!</code>';
+});
+
+document.getElementById('fillDemoAgent')?.addEventListener('click', () => {
+  document.getElementById('loginEmail').value = 'agent@dellivery.local';
+  const pw = document.getElementById('loginPassword');
+  pw.value = '';
+  pw.placeholder = 'Agent password';
+  pw.focus();
+  document.getElementById('demoHint').innerHTML = 'Selected <strong>Agent</strong> — enter password <code>Agent123!</code>';
+});
+{% endif %}
+
+document.getElementById('loginForm')?.addEventListener('submit', (e) => {
+  if (!e.target.checkValidity()) return;
+  const btn = document.getElementById('loginSubmit');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Signing in...';
+});
+</script>
+{% endblock %}
